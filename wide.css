@@ -1,0 +1,145 @@
+/* =====================================================================
+   wide.css — «Просторный режим»: основной блок во всю ширину экрана,
+   спокойная рабочая зона, читаемые карточки дней.
+   Подключать ПОСЛЕ newyear.css:  <link rel="stylesheet" href="wide.css">
+   Работает вместе с wide.js (панель вида). Убери оба файла — сайт как раньше.
+   ===================================================================== */
+:root { --gap: 16px; --cols: 4; --fs: 1; }
+
+/* ---------- 1. Страница во всю ширину ---------- */
+main { max-width: none; padding: 26px clamp(10px, 1.6vw, 36px) 64px; }
+.card { padding: clamp(16px, 1.7vw, 30px); }
+
+/* ---------- 2. Рабочая зона спокойнее: плотная подложка, без размытия ---------- */
+#step2.card {
+  background: color-mix(in srgb, var(--paper) 94%, transparent);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.lbl { margin-bottom: 14px; }
+
+/* ---------- 3. Панель вида ---------- */
+.wd-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;
+  margin: 16px 0 4px; padding: 10px 14px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--input-bg);
+}
+.wd-g { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.wd-l { margin-right: 2px; font: 700 12px var(--sans); letter-spacing: .04em; text-transform: uppercase; color: var(--mute); }
+.wd-g button {
+  min-width: 34px; padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: 6px;
+  background: transparent; color: var(--ink); font: 700 13px var(--sans); cursor: pointer;
+  transition: background-color .15s, border-color .15s, color .15s;
+}
+.wd-g button:hover:not(:disabled) { border-color: var(--neon); background: var(--input-bg-hover); }
+.wd-g button[aria-pressed="true"] { background: var(--btn); border-color: var(--btn); color: #fff; }
+.wd-g button:disabled { opacity: .55; cursor: default; }
+.wd-fsv { min-width: 46px; text-align: center; font: 700 13px var(--sans); font-variant-numeric: tabular-nums; }
+.wd-find { margin-left: auto; }
+.wd-find input {
+  width: min(210px, 60vw); padding: 7px 12px; border: 1px solid var(--line-strong); border-radius: 6px;
+  background: var(--paper); color: var(--ink); font: 600 14px var(--sans);
+}
+.wd-find input:focus { outline: none; border-color: var(--neon); box-shadow: 0 0 0 3px var(--ring); }
+.wd-found { min-width: 80px; font: 600 12px var(--sans); color: var(--mute); }
+
+/* ---------- 4. Карусель на всю ширину: число дней в ряду задаёт --cols ---------- */
+.carousel-wrapper { margin-top: 14px; gap: 10px; }
+.carousel-btn { width: 44px !important; }
+.week-container { gap: var(--gap); padding: 6px 2px 14px; }
+.week-container > .day-card {
+  flex: 0 0 calc((100% - (var(--cols) - 1) * var(--gap)) / var(--cols));
+  min-width: 0;
+  container-type: inline-size; container-name: day;
+}
+
+/* Сетка вместо ленты: все дни видны сразу, без горизонтальной прокрутки */
+#step2.wd-grid .week-container {
+  display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  align-items: start; overflow: visible; scroll-snap-type: none;
+}
+#step2.wd-grid .week-container > .day-card { flex: none; }
+#step2.wd-grid .carousel-btn { display: none; }
+
+/* «На высоту экрана»: каждый день прокручивается сам, шапка и кнопки скачивания всегда на виду */
+@media (min-width: 769px) {
+  #step2.wd-fit:not(.wd-grid) .week-container { height: calc(100dvh - 96px); min-height: 460px; }
+  #step2.wd-fit:not(.wd-grid) .day-card { overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; }
+  #step2.wd-fit:not(.wd-grid) .day-card > * { flex-shrink: 0; }
+  #step2.wd-fit:not(.wd-grid) .day-card::before { display: none; }
+  #step2.wd-fit:not(.wd-grid) .day-header { position: sticky; top: 0; z-index: 6; }
+  #step2.wd-fit:not(.wd-grid) .dl-foot {
+    position: sticky; bottom: 0; z-index: 6;
+    background-color: var(--paper); background-image: linear-gradient(var(--input-bg), var(--input-bg));
+  }
+}
+
+/* ---------- 5. Карточка дня: заголовок, счётчики ---------- */
+.day-header { min-height: 54px; padding: 10px 14px 10px 16px; font-size: 20px; }
+.dc-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.dc-n { font-variant-numeric: tabular-nums; }
+.day-card.is-off { opacity: .6; }
+
+/* ---------- 6. Приёмы пищи: компактнее, но заметно ---------- */
+.week-container .meal-header { padding: 11px 64px 10px 14px; font-size: 19px; border-left-width: 5px; }
+.week-container .mk { font-size: 40px; right: 10px; }
+.wd-cnt {
+  position: relative; z-index: 2; margin-left: 2px; padding: 3px 10px; border: 0; border-radius: 99px; cursor: pointer;
+  background: color-mix(in srgb, var(--mc, var(--shu)) 16%, transparent); color: var(--mc, var(--shu));
+  font: 700 12px var(--sans); font-variant-numeric: tabular-nums;
+}
+.wd-cnt:hover { background: color-mix(in srgb, var(--mc, var(--shu)) 30%, transparent); }
+
+/* ---------- 7. Блюда: читаемость ---------- */
+.week-container .meal-section .item { align-items: flex-start; gap: 12px; padding: 11px 14px 11px 14px; }
+.week-container .meal-section .item input[type="checkbox"] { width: calc(22px * var(--fs)); height: calc(22px * var(--fs)); margin-top: 3px; }
+.week-container .item-body { gap: 2px; }
+.week-container .item input[type="text"] { padding: 6px 8px; line-height: 1.3; }
+.week-container .item input[type="text"].ru { font-size: calc(16px * var(--fs)); font-weight: 700; color: var(--ink); }
+.week-container .item input[type="text"].o { font-size: calc(14px * var(--fs)); color: var(--ink); opacity: .82; }
+/* цветная метка языка слева: казахский — зелёная, английский — синяя */
+.week-container .item-body > input:nth-child(2) { border-left: 3px solid color-mix(in srgb, #2e9d6a 70%, transparent); border-radius: 2px 4px 4px 2px; }
+.week-container .item-body > input:nth-child(3) { border-left: 3px solid color-mix(in srgb, #3f78d0 70%, transparent); border-radius: 2px 4px 4px 2px; }
+/* без перевода — заметно, но не кричит */
+.week-container .item input[type="text"].dup {
+  opacity: 1; font-style: italic; color: var(--mute);
+  background: color-mix(in srgb, #e8a317 9%, transparent);
+}
+/* блюдо без галочки в файл не попадёт: приглушаем */
+.week-container .item:has(> input[type="checkbox"]:not(:checked)) { opacity: .5; }
+.week-container .item:has(> input[type="checkbox"]:not(:checked)):hover,
+.week-container .item:has(input[type="text"]:focus) { opacity: 1; }
+
+/* широкая карточка (2–3 дня в ряду): русский, казахский и английский в одну строку */
+@container day (min-width: 640px) {
+  .item-body { display: grid !important; grid-template-columns: 1.25fr 1fr 1fr; gap: 8px; align-items: center; }
+}
+@container day (min-width: 900px) {
+  .item-body { grid-template-columns: 1.4fr 1fr 1fr; gap: 12px; }
+}
+
+/* ---------- 8. Языки, плотность, фильтры (классы ставит wide.js) ---------- */
+#step2.wd-nokk .item-body > input:nth-child(2) { display: none; }
+#step2.wd-noen .item-body > input:nth-child(3) { display: none; }
+#step2.wd-compact .week-container .meal-section .item { padding: 6px 12px; gap: 9px; }
+#step2.wd-compact .week-container .item input[type="text"] { padding: 3px 7px; }
+#step2.wd-compact .week-container .item-body { gap: 0; }
+#step2.wd-compact .week-container .meal-header { padding: 8px 60px 7px 12px; font-size: 17px; }
+#step2.wd-only .week-container .item:has(> input[type="checkbox"]:not(:checked)) { display: none; }
+.wd-miss { display: none !important; }
+.wd-finding .meal-section:not(:has(.item:not(.wd-miss))) { display: none; }
+.day-card.wd-empty { opacity: .35; }
+
+/* ---------- 9. Окна ---------- */
+#dictModal .modal-content { max-width: min(1200px, 94vw); }
+.dict-table input[disabled] { background: transparent !important; color: var(--mute) !important; }
+
+/* ---------- 10. Телефон: одна колонка, ничего лишнего ---------- */
+@media (max-width: 768px) {
+  main { padding: 18px 10px 40px; }
+  .wd-desk { display: none !important; }
+  .wd-find { margin-left: 0; width: 100%; } .wd-find input { width: 100%; }
+  #step2 .week-container { display: flex !important; overflow-x: auto !important; height: auto !important; }
+  .week-container > .day-card { flex: 0 0 88vw !important; }
+  .item-body { display: flex !important; }
+}
+@media print { .wd-bar { display: none; } }
