@@ -1,4 +1,4 @@
-/* newyear.js — маленький счётчик «до Нового года» в шапке, салют и лепестки сакуры. Убери файл — сайт работает как раньше. */
+/* newyear.js — маленький счётчик «до Нового года» в шапке, и салют по нажатию. Убери файл — сайт работает как раньше. */
 (() => {
   const CELEB_DAYS = 14; /* сколько дней после 1 января писать «прошло» */
   /* сообщения: переносим в body, иначе стеклянная панель (backdrop-filter) «приклеивает» их к себе, а не к экрану */
@@ -18,7 +18,6 @@
   const rnd = (a, b) => a + Math.random() * (b - a);
   const plural = (n, f) => { const m = n % 100, k = n % 10; return m > 10 && m < 20 ? f[2] : k === 1 ? f[0] : k > 1 && k < 5 ? f[1] : f[2]; };
 
-  const aur = document.createElement('div'); aur.className = 'ny-aur'; aur.innerHTML = '<i></i><i></i><i></i>' + Array.from({ length: 16 }, () => '<b style="left:' + rnd(0, 100).toFixed(1) + '%;--s:' + rnd(9, 17).toFixed(0) + 'px;--t:' + rnd(14, 26).toFixed(1) + 's;--d:-' + rnd(0, 24).toFixed(1) + 's;--dx:' + rnd(-25, 25).toFixed(0) + 'vw"></b>').join(''); document.body.prepend(aur);
 
   const chip = document.createElement('button'); chip.type = 'button'; chip.className = 'btn alt ny-chip'; dock.prepend(chip);
   let prev = null;

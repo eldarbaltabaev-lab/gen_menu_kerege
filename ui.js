@@ -67,17 +67,17 @@
   const rnd = (a, b) => a + Math.random() * (b - a);
   const sheet = s => { const c = document.createElement('canvas'); c.width = c.height = Math.ceil(s * dpr); const x = c.getContext('2d'); x.scale(dpr, dpr); return [c, x]; };
 
-  /* пушистая точка: белая, с голубоватой каймой на светлой теме, чтобы была видна на снежном небе */
+  /* пушистая точка: белая, с зеленоватой каймой на светлой теме, чтобы была видна на снежном небе */
   function dotSprite(s, dark) {
     const [c, x] = sheet(s), r = s / 2, k = x.createRadialGradient(r, r, 0, r, r, r);
     if (dark) { k.addColorStop(0, 'rgba(255,255,255,.95)'); k.addColorStop(.45, 'rgba(232,242,255,.6)'); k.addColorStop(1, 'rgba(232,242,255,0)'); }
-    else { k.addColorStop(0, 'rgba(255,255,255,1)'); k.addColorStop(.52, 'rgba(255,255,255,.95)'); k.addColorStop(.8, 'rgba(130,170,215,.55)'); k.addColorStop(1, 'rgba(130,170,215,0)'); }
+    else { k.addColorStop(0, 'rgba(255,255,255,1)'); k.addColorStop(.52, 'rgba(255,255,255,.95)'); k.addColorStop(.8, 'rgba(110,150,138,.5)'); k.addColorStop(1, 'rgba(110,150,138,0)'); }
     x.fillStyle = k; x.fillRect(0, 0, s, s); return c;
   }
   /* резная снежинка с шестью лучами */
   function crystalSprite(s, dark) {
     const [c, x] = sheet(s); x.translate(s / 2, s / 2); x.lineCap = 'round';
-    const passes = dark ? [[1.5, 'rgba(240,247,255,.95)']] : [[3.2, 'rgba(110,155,205,.6)'], [1.5, '#fff']];
+    const passes = dark ? [[1.5, 'rgba(240,247,255,.95)']] : [[3.2, 'rgba(100,145,130,.55)'], [1.5, '#fff']];
     for (const [w, col] of passes) {
       x.lineWidth = w; x.strokeStyle = col;
       for (let i = 0; i < 6; i++) {

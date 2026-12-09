@@ -1,7 +1,7 @@
 /* =====================================================================
    wide.js — панель вида для карточек дней и мелкие удобства.
-   Подключать ПОСЛЕ blizzard.js и ПЕРЕД session.js:
-     <link rel="stylesheet" href="wide.css">   (после newyear.css)
+   Подключать ПЕРЕД session.js:
+     <link rel="stylesheet" href="wide.css">   (после styles.css)
      <script src="wide.js"></script>
 
    Что добавляет:

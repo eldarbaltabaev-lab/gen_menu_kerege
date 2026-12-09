@@ -1,7 +1,7 @@
 /* =====================================================================
    wide.css — «Просторный режим»: основной блок во всю ширину экрана,
    спокойная рабочая зона, читаемые карточки дней.
-   Подключать ПОСЛЕ newyear.css:  <link rel="stylesheet" href="wide.css">
+   Подключать ПОСЛЕ styles.css:  <link rel="stylesheet" href="wide.css">
    Работает вместе с wide.js (панель вида). Убери оба файла — сайт как раньше.
    ===================================================================== */
 :root { --gap: 16px; --cols: 4; --fs: 1; }
@@ -21,12 +21,12 @@ main { max-width: none; padding: 26px clamp(10px, 1.6vw, 36px) 64px; }
 .wd-bar {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;
   margin: 16px 0 4px; padding: 10px 14px;
-  border: 1px solid var(--line); border-radius: 8px; background: var(--input-bg);
+  border: 1px solid var(--line); border-radius: var(--r, 10px); background: var(--input-bg);
 }
 .wd-g { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .wd-l { margin-right: 2px; font: 700 12px var(--sans); letter-spacing: .04em; text-transform: uppercase; color: var(--mute); }
 .wd-g button {
-  min-width: 34px; padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: 6px;
+  min-width: 34px; padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: 8px;
   background: transparent; color: var(--ink); font: 700 13px var(--sans); cursor: pointer;
   transition: background-color .15s, border-color .15s, color .15s;
 }
@@ -80,8 +80,7 @@ main { max-width: none; padding: 26px clamp(10px, 1.6vw, 36px) 64px; }
 .day-card.is-off { opacity: .6; }
 
 /* ---------- 6. Приёмы пищи: компактнее, но заметно ---------- */
-.week-container .meal-header { padding: 11px 64px 10px 14px; font-size: 19px; border-left-width: 5px; }
-.week-container .mk { font-size: 40px; right: 10px; }
+.week-container .meal-header { padding: 11px 14px 10px 14px; font-size: 18px; }
 .wd-cnt {
   position: relative; z-index: 2; margin-left: 2px; padding: 3px 10px; border: 0; border-radius: 99px; cursor: pointer;
   background: color-mix(in srgb, var(--mc, var(--shu)) 16%, transparent); color: var(--mc, var(--shu));
@@ -97,12 +96,12 @@ main { max-width: none; padding: 26px clamp(10px, 1.6vw, 36px) 64px; }
 .week-container .item input[type="text"].ru { font-size: calc(16px * var(--fs)); font-weight: 700; color: var(--ink); }
 .week-container .item input[type="text"].o { font-size: calc(14px * var(--fs)); color: var(--ink); opacity: .82; }
 /* цветная метка языка слева: казахский — зелёная, английский — синяя */
-.week-container .item-body > input:nth-child(2) { border-left: 3px solid color-mix(in srgb, #2e9d6a 70%, transparent); border-radius: 2px 4px 4px 2px; }
-.week-container .item-body > input:nth-child(3) { border-left: 3px solid color-mix(in srgb, #3f78d0 70%, transparent); border-radius: 2px 4px 4px 2px; }
+.week-container .item-body > input:nth-child(2) { border-left: 3px solid color-mix(in srgb, var(--ml) 70%, transparent); border-radius: 2px 4px 4px 2px; }
+.week-container .item-body > input:nth-child(3) { border-left: 3px solid color-mix(in srgb, var(--md) 70%, transparent); border-radius: 2px 4px 4px 2px; }
 /* без перевода — заметно, но не кричит */
 .week-container .item input[type="text"].dup {
   opacity: 1; font-style: italic; color: var(--mute);
-  background: color-mix(in srgb, #e8a317 9%, transparent);
+  background: color-mix(in srgb, var(--mb) 9%, transparent);
 }
 /* блюдо без галочки в файл не попадёт: приглушаем */
 .week-container .item:has(> input[type="checkbox"]:not(:checked)) { opacity: .5; }
@@ -123,7 +122,7 @@ main { max-width: none; padding: 26px clamp(10px, 1.6vw, 36px) 64px; }
 #step2.wd-compact .week-container .meal-section .item { padding: 6px 12px; gap: 9px; }
 #step2.wd-compact .week-container .item input[type="text"] { padding: 3px 7px; }
 #step2.wd-compact .week-container .item-body { gap: 0; }
-#step2.wd-compact .week-container .meal-header { padding: 8px 60px 7px 12px; font-size: 17px; }
+#step2.wd-compact .week-container .meal-header { padding: 8px 12px 7px 12px; font-size: 16px; }
 #step2.wd-only .week-container .item:has(> input[type="checkbox"]:not(:checked)) { display: none; }
 .wd-miss { display: none !important; }
 .wd-finding .meal-section:not(:has(.item:not(.wd-miss))) { display: none; }

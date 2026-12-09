@@ -6,7 +6,6 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <title>gen_menu</title>
 <link rel="stylesheet" href="styles.css">
-<link rel="stylesheet" href="newyear.css">
 <link rel="stylesheet" href="wide.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -18,7 +17,7 @@
 <main>
   <header class="top">
     <div class="brand">
-      <span class="hanko" aria-hidden="true">献立</span>
+      <span class="hanko" aria-hidden="true"></span>
       <div>
         <h1>Меню</h1>
         <p class="sub">Загрузите меню (.xlsx) и работайте с ним.</p>
@@ -67,7 +66,7 @@
   <div id="helpModal" class="modal-overlay hide">
     <div class="modal-content nw hp">
       <div class="nw-hero">
-        <span class="hanko" aria-hidden="true">案内</span>
+        <span class="hanko" aria-hidden="true"></span>
         <div>
           <h2>Справка</h2>
           <p class="nw-ver">Как пользоваться меню</p>
@@ -77,11 +76,11 @@
       <div class="modal-body">
         <div class="nw-sec">Быстрый старт</div>
         <div class="nw-list">
-      <article class="nw-item is-new" style="--i:0"><span class="nw-k" aria-hidden="true">一</span><div><h3>Загрузите файл</h3><p>Перетащите Excel-файл недельного меню (.xlsx или .xlsm) в зону загрузки или нажмите на неё и выберите файл.</p></div></article>
-      <article class="nw-item is-new" style="--i:1"><span class="nw-k" aria-hidden="true">二</span><div><h3>Выберите неделю</h3><p>В списке «Неделя» выберите нужную. Появятся карточки дней. Листайте их кнопками ❮ ❯ или клавишами ← → на клавиатуре.</p></div></article>
-      <article class="nw-item is-new" style="--i:2"><span class="nw-k" aria-hidden="true">三</span><div><h3>Проверьте и поправьте</h3><p>Любое название можно изменить прямо в карточке: сверху русский, ниже казахский и английский. Галочка слева значит «блюдо попадёт в файл». Без галочки блюда в файле не будет.</p></div></article>
-      <article class="nw-item is-new" style="--i:3"><span class="nw-k" aria-hidden="true">四</span><div><h3>Переведите (по желанию)</h3><p>Кнопки «Перевести всё»: через Google или через ИИ. Для ИИ нужен API-ключ, его вводят в «Настроить ИИ». Блюда, которые уже переводились, берутся из словаря мгновенно.</p></div></article>
-      <article class="nw-item is-new" style="--i:4"><span class="nw-k" aria-hidden="true">五</span><div><h3>Скачайте результат</h3><p>Всю неделю: «Скачать неделю» (.docx или .jpeg, архивом ZIP). Один день или один приём пищи: кнопки на карточке дня (📄 Word, 🖼️ картинка).</p></div></article>
+      <article class="nw-item is-new" style="--i:0"><span class="nw-k" aria-hidden="true">1</span><div><h3>Загрузите файл</h3><p>Перетащите Excel-файл недельного меню (.xlsx или .xlsm) в зону загрузки или нажмите на неё и выберите файл.</p></div></article>
+      <article class="nw-item is-new" style="--i:1"><span class="nw-k" aria-hidden="true">2</span><div><h3>Выберите неделю</h3><p>В списке «Неделя» выберите нужную. Появятся карточки дней. Листайте их кнопками ❮ ❯ или клавишами ← → на клавиатуре.</p></div></article>
+      <article class="nw-item is-new" style="--i:2"><span class="nw-k" aria-hidden="true">3</span><div><h3>Проверьте и поправьте</h3><p>Любое название можно изменить прямо в карточке: сверху русский, ниже казахский и английский. Галочка слева значит «блюдо попадёт в файл». Без галочки блюда в файле не будет.</p></div></article>
+      <article class="nw-item is-new" style="--i:3"><span class="nw-k" aria-hidden="true">4</span><div><h3>Переведите (по желанию)</h3><p>Кнопки «Перевести всё»: через Google или через ИИ. Для ИИ нужен API-ключ, его вводят в «Настроить ИИ». Блюда, которые уже переводились, берутся из словаря мгновенно.</p></div></article>
+      <article class="nw-item is-new" style="--i:4"><span class="nw-k" aria-hidden="true">5</span><div><h3>Скачайте результат</h3><p>Всю неделю: «Скачать неделю» (.docx или .jpeg, архивом ZIP). Один день или один приём пищи: кнопки на карточке дня (📄 Word, 🖼️ картинка).</p></div></article>
         </div>
 
         <div class="nw-sec">Что ещё умеет сайт</div>
@@ -156,55 +155,61 @@
 <div id="updateModal" class="modal-overlay hide">
   <div class="modal-content nw">
     <div class="nw-hero">
-      <span class="hanko" aria-hidden="true">新雪</span>
+      <span class="hanko" aria-hidden="true"></span>
       <div>
         <h2>Что нового?</h2>
-        <p class="nw-ver">Версия 5.0 · Зима</p>
+        <p class="nw-ver">Версия 5.1 · Морской берег</p>
       </div>
       <button class="modal-close" id="closeUpdate" aria-label="Закрыть">&times;</button>
     </div>
     <div class="modal-body">
-      <div class="nw-sec">Новое в версии 5.0</div>
+      <div class="nw-sec">Новое в версии 5.1</div>
       <div class="nw-list">
-      <article class="nw-item is-new" style="--i:0"><span class="nw-k" aria-hidden="true">桜</span><div><h3>Сакура на снегу<span class="nw-tag">Новое</span></h3><p>Новый зимний облик: розовая дымка, лепестки сакуры падают вместе со снегом, панели из матового стекла с нежной кромкой, у каждого дня свой пастельный оттенок. Японская тема осталась: Фудзи, ворота торий, печать-ханко, иероглифы.</p></div></article>
-      <article class="nw-item is-new" style="--i:1"><span class="nw-k" aria-hidden="true">年</span><div><h3>Счётчик до Нового года<span class="nw-tag">Новое</span></h3><p>В шапке появилась кнопка с числом дней до Нового года. После 1 января она пишет «С Новым годом · прошло N дн.» две недели, потом считает до следующего. Нажмите на неё, и взлетит салют.</p></div></article>
-      <article class="nw-item is-new" style="--i:2"><span class="nw-k" aria-hidden="true">報</span><div><h3>Сообщения внизу экрана<span class="nw-tag">Новое</span></h3><p>Уведомления («файл загружен», «нет отмеченных блюд» и другие) теперь появляются внизу и видны с любого места страницы, а не только в самом верху.</p></div></article>
-      <article class="nw-item is-new" style="--i:3"><span class="nw-k" aria-hidden="true">静</span><div><h3>Спокойная карусель<span class="nw-tag">Новое</span></h3><p>В карточках дней убраны лишние анимации: нет «выезда» при появлении, подпрыгивания при наведении и бликов. Листать и отмечать блюда стало спокойнее и быстрее. Стрелки ❮ ❯ растянуты на всю высоту.</p></div></article>
-      <article class="nw-item is-new" style="--i:4"><span class="nw-k" aria-hidden="true">角</span><div><h3>Более строгие углы<span class="nw-tag">Новое</span></h3><p>Скругления везде уменьшены: панели, кнопки, поля, окна и карточки стали аккуратнее и прямее.</p></div></article>
-      <article class="nw-item is-new" style="--i:5"><span class="nw-k" aria-hidden="true">雪</span><div><h3>Снегопад и пейзаж<span class="nw-tag">Новое</span></h3><p>Кнопка «Снег» включает и выключает снегопад, выбор запоминается. Над заголовком гора Фудзи и торий, по краю страницы сосульки. Светлая тема это утро, тёмная это лунная ночь.</p></div></article>
+      <article class="nw-item is-new"><span class="nw-k" aria-hidden="true">≈</span><div><h3>Морской облик<span class="nw-tag">Новое</span></h3><p>Сайт перекрашен в спокойные природные тона: морская зелень, водоросли, песок. Внизу экрана тихие волны, в шапке эмблема-волна. Тёмная тема — ночное море.</p></div></article>
+      <article class="nw-item is-new"><span class="nw-k" aria-hidden="true">✓</span><div><h3>Меньше эффектов<span class="nw-tag">Новое</span></h3><p>Убраны лепестки сакуры, снежная буря при открытии, блики и подпрыгивания. Остались только плавная смена цвета при наведении.</p></div></article>
+      <article class="nw-item is-new"><span class="nw-k" aria-hidden="true">❄</span><div><h3>Чуть-чуть Нового года<span class="nw-tag">Новое</span></h3><p>Лёгкий снег (кнопка «Снег»), ёлочка со счётчиком дней до праздника в шапке и золотая звёздочка на эмблеме.</p></div></article>
+      </div>
+      <div class="nw-sec">Версия 5.0</div>
+      <div class="nw-list">
+      <article class="nw-item" style="--i:0"><span class="nw-k" aria-hidden="true">·</span><div><h3>Сакура на снегу</h3><p>Новый зимний облик: розовая дымка, лепестки сакуры падают вместе со снегом, панели из матового стекла с нежной кромкой, у каждого дня свой пастельный оттенок. Японская тема осталась: Фудзи, ворота торий, печать-ханко, иероглифы.</p></div></article>
+      <article class="nw-item" style="--i:1"><span class="nw-k" aria-hidden="true">·</span><div><h3>Счётчик до Нового года</h3><p>В шапке появилась кнопка с числом дней до Нового года. После 1 января она пишет «С Новым годом · прошло N дн.» две недели, потом считает до следующего. Нажмите на неё, и взлетит салют.</p></div></article>
+      <article class="nw-item" style="--i:2"><span class="nw-k" aria-hidden="true">·</span><div><h3>Сообщения внизу экрана</h3><p>Уведомления («файл загружен», «нет отмеченных блюд» и другие) теперь появляются внизу и видны с любого места страницы, а не только в самом верху.</p></div></article>
+      <article class="nw-item" style="--i:3"><span class="nw-k" aria-hidden="true">·</span><div><h3>Спокойная карусель</h3><p>В карточках дней убраны лишние анимации: нет «выезда» при появлении, подпрыгивания при наведении и бликов. Листать и отмечать блюда стало спокойнее и быстрее. Стрелки ❮ ❯ растянуты на всю высоту.</p></div></article>
+      <article class="nw-item" style="--i:4"><span class="nw-k" aria-hidden="true">·</span><div><h3>Более строгие углы</h3><p>Скругления везде уменьшены: панели, кнопки, поля, окна и карточки стали аккуратнее и прямее.</p></div></article>
+      <article class="nw-item" style="--i:5"><span class="nw-k" aria-hidden="true">·</span><div><h3>Снегопад и пейзаж</h3><p>Кнопка «Снег» включает и выключает снегопад, выбор запоминается. Над заголовком гора Фудзи и торий, по краю страницы сосульки. Светлая тема это утро, тёмная это лунная ночь.</p></div></article>
       </div>
       <div class="nw-sec">Раньше</div>
       <div class="nw-list">
       <article class="nw-item" style="--i:6">
-        <span class="nw-k" aria-hidden="true">和</span>
+        <span class="nw-k" aria-hidden="true">·</span>
         <div><h3>Новый облик «Васи и тушь»</h3><p>Бумага васи, красная печать-ханко, волны сэйгайха, светлая и тёмная темы. Карточки дней раскрываются по очереди, как раздвижные перегородки сёдзи.</p></div>
       </article>
       <article class="nw-item" style="--i:7">
-        <span class="nw-k" aria-hidden="true">朝</span>
+        <span class="nw-k" aria-hidden="true">·</span>
         <div><h3>Яркие разделители приёмов пищи</h3><p>Завтрак, Обед и Ужин теперь крупные цветные полосы со своим кандзи: 朝 утро, 昼 день, 夕 вечер.</p></div>
       </article>
       <article class="nw-item" style="--i:8">
-        <span class="nw-k" aria-hidden="true">出</span>
+        <span class="nw-k" aria-hidden="true">·</span>
         <div><h3>Скачивание одного дня или приёма пищи</h3><p>Кнопки 📄 и 🖼️ прямо в разделителях и «День .docx / .jpeg» внизу карточки. За день файлы упаковываются в один ZIP. Берутся только отмеченные блюда.</p></div>
       </article>
       <article class="nw-item" style="--i:9">
-        <span class="nw-k" aria-hidden="true">寸</span>
+        <span class="nw-k" aria-hidden="true">·</span>
         <div><h3>Рамки высоты для JPEG</h3><p>В «Вид JPEG» можно задать ширину, минимальную и максимальную высоту картинки, чтобы меню помещалось на экран телевизора. Результат виден в предпросмотре.</p></div>
       </article>
       <article class="nw-item" style="--i:10">
-        <span class="nw-k" aria-hidden="true">訳</span>
+        <span class="nw-k" aria-hidden="true">·</span>
         <div><h3>Умный переводчик с автопереключением</h3><p>Если основная модель ИИ перегружена или выдаёт ошибку, скрипт сам переключится на резервные версии, и перевод не остановится.</p></div>
       </article>
       <article class="nw-item" style="--i:10">
-        <span class="nw-k" aria-hidden="true">辞</span>
+        <span class="nw-k" aria-hidden="true">·</span>
         <div><h3>Словарь переводов и поиск</h3><p>Все переведённые блюда сохраняются в браузере и переводятся мгновенно, без затрат лимитов ИИ. В словаре есть поиск по трём языкам и прямое редактирование.</p></div>
       </article>
       <article class="nw-item" style="--i:10">
-        <span class="nw-k" aria-hidden="true">絵</span>
+        <span class="nw-k" aria-hidden="true">·</span>
         <div><h3>Экспорт JPEG по бланку</h3><p>Логотипы по краям, синие рамки и группировка по категориям (Суп, Салат, Блюда и т.д.). Размер шрифтов настраивается в «Вид JPEG».</p></div>
       </article>
       </div>
-      <div class="nw-foot">良いお年を · Спасибо и тёплой зимы</div>
+      <div class="nw-foot">С наступающим Новым годом! Спокойного моря и тёплой зимы</div>
     </div>
   </div>
 </div>
@@ -218,7 +223,6 @@
 <script src="daydl.js"></script>
 <script src="help.js"></script>
 <script src="newyear.js"></script>
-<script src="blizzard.js"></script>
 <script src="wide.js"></script>
 <script src="session.js"></script>
 
