@@ -108,87 +108,151 @@ if(btnGoogle) {
   });
 }
 
+/* ====== ИИ (Google Gemini) ======
+   Список моделей не зашит в код: сайт спрашивает у Google, какие модели доступны по вашему ключу,
+   и берёт самые свежие «flash» (быстрые и дешёвые). Когда Google выпускает новые версии,
+   а старые отключает, ничего менять не нужно. */
+const GEMINI_API = 'https://generativelanguage.googleapis.com/v1beta';
+const GEMINI_FALLBACK = ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+let geminiModelsCache = null;
+
+async function geminiError(res) {
+  let msg = '', reason = '';
+  try {
+    const j = await res.json();
+    msg = (j.error && j.error.message) || '';
+    const d = (j.error && j.error.details) || [];
+    reason = (d.find(x => x.reason) || {}).reason || (j.error && j.error.status) || '';
+  } catch (e) {}
+  return { status: res.status, msg, reason };
+}
+
+/* Ключ не подходит: перебирать другие модели бессмысленно */
+function keyProblem(e) {
+  if (e.reason === 'API_KEY_INVALID' || /api key not valid/i.test(e.msg))
+    return 'ключ не подходит. Нажмите «🔒 Ключ сохранён», удалите его и вставьте новый из aistudio.google.com.';
+  if (e.status === 403)
+    return 'Google не даёт доступ по этому ключу (' + (e.msg || 'HTTP 403') + ').';
+  return '';
+}
+
+/* Версия из имени: gemini-2.5-flash → [2, 5] */
+function geminiVersion(name) {
+  const m = name.match(/gemini-(\d+)(?:\.(\d+))?/);
+  return m ? [+m[1], +(m[2] || 0)] : [0, 0];
+}
+
+async function geminiModels(apiKey) {
+  if (geminiModelsCache) return geminiModelsCache;
+  try {
+    const res = await fetch(`${GEMINI_API}/models?pageSize=200`, { headers: { 'x-goog-api-key': apiKey } });
+    if (!res.ok) {
+      const e = await geminiError(res);
+      const kp = keyProblem(e);
+      if (kp) throw Object.assign(new Error(kp), { fatal: true });
+      throw new Error('HTTP ' + e.status);
+    }
+    const data = await res.json();
+    const list = (data.models || [])
+      .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
+      .map(m => m.name.replace(/^models\//, ''))
+      .filter(n => /^gemini-/.test(n) && /flash/.test(n))
+      .filter(n => !/(image|tts|audio|live|embedding|thinking|vision|8b)/.test(n));
+    if (!list.length) throw new Error('нет подходящих моделей');
+    const score = n => {
+      const [a, b] = geminiVersion(n);
+      const stable = /(preview|exp|experimental)/.test(n) ? 0 : 1;   // стабильные раньше пробных
+      const full = /lite/.test(n) ? 0 : 1;                            // flash раньше flash-lite
+      const latest = /latest/.test(n) ? 1 : 0;
+      return [stable, a, b, full, latest];
+    };
+    list.sort((x, y) => {
+      const sx = score(x), sy = score(y);
+      for (let i = 0; i < sx.length; i++) if (sx[i] !== sy[i]) return sy[i] - sx[i];
+      return x.localeCompare(y);
+    });
+    geminiModelsCache = list.slice(0, 6);
+    console.log('[ИИ] Доступные модели:', geminiModelsCache.join(', '));
+  } catch (e) {
+    if (e.fatal) throw e;
+    console.warn('[ИИ] Не удалось получить список моделей (' + e.message + '), беру запасной список');
+    geminiModelsCache = GEMINI_FALLBACK.slice();
+  }
+  return geminiModelsCache;
+}
+
 async function aiTranslateBatch(items, target) {
   const apiKey = safeStorage.get('gemini_api_key');
   if (!apiKey) throw new Error('Сначала нажми «⚙️ Настроить ИИ».');
-  
+
   const langName = target === 'kk' ? 'казахский' : 'английский';
-  const prompt = `Переведи названия блюд с русского на ${langName}. 
+  const prompt = `Переведи названия блюд с русского на ${langName}.
 Верни результат СТРОГО в формате JSON-объекта, где ключ - это оригинальный русский текст, а значение - перевод на ${langName}.
 Не добавляй лишнего текста, только JSON.
 Исходный список: ${JSON.stringify(items)}`;
 
-  // МАССИВ МОДЕЛЕЙ ДЛЯ ПЕРЕБОРА
-  const modelsToTry = [
-    'gemini-3.8-flash',
-    'gemini-3.7-flash',
-    'gemini-3.6-flash',
-    'gemini-3.5-flash',
-    'gemini-3.5-flash-lite',
-    'gemini-2.5-flash',
-    'gemini-1.5-flash'
-  ];
+  const models = await geminiModels(apiKey);
+  const fails = [];
 
-  for (let i = 0; i < modelsToTry.length; i++) {
-    const currentModel = modelsToTry[i];
-    
-    // ТЕПЕРЬ ТЫ УВИДИШЬ В КОНСОЛИ, КАКУЮ МОДЕЛЬ ОН ПРОБУЕТ
-    console.log(`[ИИ] Пробую модель: ${currentModel}...`);
-    
+  for (const model of models) {
+    console.log(`[ИИ] Пробую модель: ${model}...`);
     try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${currentModel}:generateContent?key=${apiKey}`;
-      
-      const res = await fetch(url, {
+      const res = await fetch(`${GEMINI_API}/models/${model}:generateContent`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          contents: [{ parts: [{ text: prompt }] }], 
-          generationConfig: { temperature: 0.1 } 
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.1, responseMimeType: 'application/json' }
         })
       });
 
-      // Если лимит 429 (Too Many Requests)
-      if (res.status === 429) {
-        console.warn(`[ИИ] Модель ${currentModel} уперлась в лимит 429. Ждем 3 сек и переключаемся на следующую...`);
-        await new Promise(r => setTimeout(r, 3000)); // Ждем 3 секунды
-        continue; // Идем к следующей модели в списке
+      if (!res.ok) {
+        const e = await geminiError(res);
+        const kp = keyProblem(e);
+        if (kp) throw Object.assign(new Error(kp), { fatal: true });
+        fails.push(`${model}: HTTP ${e.status}${e.msg ? ' (' + e.msg.slice(0, 90) + ')' : ''}`);
+        console.warn(`[ИИ] Модель ${model} не сработала: HTTP ${e.status} ${e.msg}`);
+        if (e.status === 429) await new Promise(r => setTimeout(r, 3000));   // лимит: передышка перед следующей
+        continue;
       }
 
-      // Если 404 (нет модели) или 503 (перегрузка)
-      if (!res.ok) {
-        console.warn(`[ИИ] Модель ${currentModel} не сработала (HTTP ${res.status}). Переключаюсь...`);
-        continue; 
-      }
-      
       const data = await res.json();
-      let text = data.candidates[0].content.parts[0].text.trim();
-      text = text.replace(/```json/gi, '').replace(/```/g, '').trim();
-      
-      const m = text.match(/\{[\s\S]*\}/); 
-      if (!m) throw new Error('ИИ вернул не JSON: ' + text.slice(0, 50));
-      
-      console.log(`[ИИ] УСПЕХ! Переведено через модель: ${currentModel}`);
-      return JSON.parse(m[0]); 
-      
-    } catch (err) {
-      console.warn(`[ИИ] Ошибка на модели ${currentModel}: ${err.message}`);
-      if (i === modelsToTry.length - 1) {
-        throw new Error('Все модели ИИ недоступны или перегружены. Попробуйте позже.');
+      const parts = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
+      if (!parts) {
+        const why = (data.promptFeedback && data.promptFeedback.blockReason) || (data.candidates && data.candidates[0] && data.candidates[0].finishReason) || 'пустой ответ';
+        fails.push(`${model}: ${why}`);
+        continue;
       }
+      let text = parts.map(p => p.text || '').join('').trim();
+      text = text.replace(/```json/gi, '').replace(/```/g, '').trim();
+      const m = text.match(/\{[\s\S]*\}/);
+      if (!m) { fails.push(`${model}: ответ не JSON`); continue; }
+
+      console.log(`[ИИ] УСПЕХ! Переведено через модель: ${model}`);
+      return JSON.parse(m[0]);
+    } catch (err) {
+      if (err.fatal) throw err;
+      fails.push(`${model}: ${err.message}`);
+      console.warn(`[ИИ] Ошибка на модели ${model}: ${err.message}`);
     }
   }
+  geminiModelsCache = null;   // в следующий раз спросим список заново
+  console.warn('[ИИ] Все модели отказали:\n' + fails.join('\n'));
+  const busy = fails.some(f => /HTTP (429|503)/.test(f));
+  throw new Error((busy ? 'модели ИИ перегружены или исчерпан лимит, попробуйте позже или переведите через Google. '
+    : 'ни одна модель ИИ не ответила. ') + 'Подробности: ' + (fails[fails.length - 1] || 'нет ответа'));
 }
 async function aiTranslateSafe(items,target){
   try{return await aiTranslateBatch(items,target);}
   catch(e){
-    if(items.length>40){
+    if(!e.fatal && items.length>40){
       say(`Партия слишком большая — делю на 2 части…`);
       await new Promise(r=>setTimeout(r,1500));
       const half=Math.ceil(items.length/2);
-      const a=await aiTranslateBatch(items.slice(0,half),target);
+      const a=await aiTranslateSafe(items.slice(0,half),target);
       await new Promise(r=>setTimeout(r,1500));
-      const b=await aiTranslateBatch(items.slice(half),target);
-      return [...a,...b];
+      const b=await aiTranslateSafe(items.slice(half),target);
+      return {...a,...b};
     }
     throw e;
   }
