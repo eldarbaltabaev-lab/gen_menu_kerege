@@ -101,6 +101,12 @@ t('общий: удаление доходит и возвращается, из
 t('общий: очищенный перевод пропадает у всех', () => {
   const s = {}, a = pc(s), b = pc(s); a.d.absorb(file('Чай', 'Шәй', 'Tea')); a.meet(); b.meet(); b.d.set('Чай', 'en', ''); b.meet(); a.meet(); assert.equal(a.d.value('Чай', 'en'), ''); assert.equal(a.d.value('Чай', 'kk'), 'Шәй');
 });
+t('копия словаря: сравнение, замена и возврат удалённых', () => {
+  const d = C.create(store()); d.absorb([...file('Чай', 'Шәй', 'Tea'), ...file('Сок', 'Шырын', 'Juice'), ...file('Плов', 'Палау', 'Pilaf')]); const rows = copy(d.list());
+  d.remove([C.keyOf('Чай')]); d.set('Сок', 'en', 'Wrong', hand); d.absorb(file('Борщ', 'Борщ', 'Borscht')); const r = d.compare(rows); assert.deepEqual([r.add, r.edit, r.del], [1, 1, 1]);
+  d.replace(r.to); assert.equal(d.value('Сок', 'en'), 'Juice'); assert(d.has('Чай') && !d.has('Борщ')); assert.equal(d.trash(), 1); const z = d.compare(rows); assert.deepEqual([z.add, z.edit, z.del], [0, 0, 0]);
+  assert.equal(d.bring([{ ru: 'Борщ', en: { v: 'Borscht', s: 'a', o: 'ai' } }, { ru: 'Чай', en: { v: 'x', s: 'n' } }, { ru: 5 }]), 1); assert.equal(d.value('Чай', 'en'), 'Tea');
+});
 t('общий: чужие и испорченные записи сервера не ломают словарь', () => {
   assert.equal(C.tidy('x', null), null); assert.equal(C.tidy('x', { ru: 5 }), null); assert.equal(C.tidy('другое', { ru: 'Чай' }), null);
   const e = C.tidy(C.keyOf('Чай'), { ru: 'Чай', at: 'вчера', kk: 'строка', en: { v: 'Tea', s: 'zzz', o: '<b>', why: 7, extra: 1 } }); assert.deepEqual(e, { ru: 'Чай', at: 0, en: { v: 'Tea', s: 'n', o: 'hand' } });

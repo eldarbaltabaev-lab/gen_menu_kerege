@@ -15,7 +15,7 @@ window.menuDict = (() => {
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const num = (n, a, b, c) => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? b : c);
-  const dishes = (n) => num(n, 'блюдо', 'блюда', 'блюд'), hasKey = () => { try { return !!localStorage.getItem('gemini_api_key'); } catch (e) { return false; } };
+  const dishes = (n) => num(n, 'блюдо', 'блюда', 'блюд'), hasKey = () => !!window.aiKey();
   const cloud = () => (window.dictCloud ? window.dictCloud.state() : 'off');        // общий словарь: dict-cloud.js
   let busy = '', trouble = '';                    // что сейчас делает ИИ и чем кончилась последняя неудача
 
@@ -80,7 +80,7 @@ window.menuDict = (() => {
         const r = D.answer(part, reply); sum.ok += r.ok; sum.fixed.push(...r.fixed); sum.hints += r.hints; sum.left += r.left; ready += part.length;
       }, (a, b) => { busy = 'ИИ проверяет переводы: ' + a + ' из ' + b; paint(); });
       if (sum.left) trouble = 'ИИ не ответил по части переводов';
-    } catch (e) { console.error(e); trouble = e.message; }
+    } catch (e) { console.error(e); trouble = e.message; window.journal.fail('ИИ', e.message); }
     busy = ''; refresh();
     const parts = ['ИИ проверил ' + dishes(ready) + (ready < asked.length ? ' из ' + asked.length : '') + '.'];
     if (sum.fixed.length) parts.push('Исправлено переводов: ' + sum.fixed.length + ', смотрите «Что изменилось».');
@@ -153,10 +153,21 @@ window.menuDict = (() => {
     const b = e.target.closest && e.target.closest('#weekDocx, #weekJpeg, #tlDl, [data-dl]');
     if (!b || b.disabled || !window.weeks.length) return;
     const t = tally(scope(b)), sign = [...t.miss, '|', ...t.wait].map((x) => x.ru || x).join('·');
-    if ((!t.miss.length && !t.wait.length) || agreed === sign) return;
+    if ((!t.miss.length && !t.wait.length) || agreed === sign) { made(b, t); return; }
     e.preventDefault(); e.stopImmediatePropagation();
     askBefore(b, t, sign);
   }, true);
+
+  /* журнал: что скачали. Неделя и день записываются, когда файл действительно сохранён (menu:saved из script.js) */
+  let making = null;
+  function made(b, t) {
+    const w = curWeeks()[0]; if (!w || !t.all.length) return;
+    const ds = w.dates.filter((x) => x != null), f = document.getElementById('file').files[0], one = b.id === 'tlDl' || b.dataset.k;
+    making = { week: w.num, from: window.fmt(ds[0], '.'), to: window.fmt(ds[ds.length - 1], '.'), what: one ? 'приём пищи' : b.dataset.dl ? 'день' : 'неделя', fmt: b.id === 'weekDocx' || b.dataset.dl === 'docx' ? 'Word' : 'JPEG', n: t.all.length, miss: t.miss.length, wait: t.wait.length, file: f ? f.name.slice(0, 120) : '' };
+    if (b.id === 'tlDl') saved({ detail: '' });
+  }
+  function saved(e) { if (!making) return; window.journal.add('menus', Object.assign(making, { out: String(e.detail || '').slice(0, 120) })); making = null; }
+  document.addEventListener('menu:saved', saved);
 
   function askBefore(btn, t, sign) {
     const m = modal('dcGate', 'Перед скачиванием'), body = $('.modal-body', m), some = (a) => a.slice(0, 8).map((x) => '«' + esc(x.ru) + '»').join(', ') + (a.length > 8 ? ' и ещё ' + (a.length - 8) : '');
@@ -230,11 +241,13 @@ window.menuDict = (() => {
     if (view === 'twins') { const order = is.twins.flat(); list = list.sort((a, b) => order.indexOf(a.k) - order.indexOf(b.k)); }   // похожие рядом
     return list;
   }
+  const mayClear = () => { $('[data-c="clear"]', tools).hidden = cloud() !== 'off' && window.dictCloud.role() !== 'dev'; };      // общий словарь очищает только разработчик
   function chips(is) {
     const n = { all: D.size(), twins: is.twins.length };
     if (view !== 'all' && !(is[view] || []).length) view = 'all';
     $('#dcChips').innerHTML = VIEWS.filter(([k]) => k === 'all' || is[k].length).map(([k, t]) => `<button type="button" class="tl-chip${view === k ? ' on' : ''}" data-v="${k}">${t} ${n[k] ?? is[k].length}</button>`).join('');
     const u = D.trash(), b = $('[data-c="undo"]', tools); b.hidden = !u; b.textContent = 'Вернуть удалённое (' + u + ')';
+    mayClear();
     $('[data-c="clear"]', tools).disabled = $('[data-c="xls"]', tools).disabled = !D.size();
     $('[data-c="check"]', tools).disabled = !!busy || !D.size(); $('[data-c="check"]', tools).textContent = busy ? 'ИИ проверяет…' : 'Проверить словарь';
   }
@@ -297,7 +310,7 @@ window.menuDict = (() => {
       junk: showJunk,
       xls: () => excel(D.list().sort((a, b) => a.ru.localeCompare(b.ru)).map((x) => [x.ru, x.kk ? x.kk.v : '', x.en ? x.en.v : '', mark(x)[1]]), 'Словарь_меню'),
       undo: () => { const n = D.undo(); window.say('Возвращено в словарь: ' + dishes(n) + '.'); },
-      clear: () => { if (confirm('Удалить из словаря все переводы (' + dishes(D.size()) + ')?\n\n' + (cloud() === 'off' ? '' : 'Словарь общий: переводы исчезнут у всех, кто в нём работает.\n\n') + 'Файл меню не изменится. Вернуть словарь можно в течение 30 дней кнопкой «Вернуть удалённое».')) { const n = D.remove(D.list().map((x) => x.k)); window.say('Словарь очищен: удалено ' + dishes(n) + '.'); } }
+      clear: () => { if (cloud() !== 'off' && window.dictCloud.role() !== 'dev') return; if (confirm('Удалить из словаря все переводы (' + dishes(D.size()) + ')?\n\n' + (cloud() === 'off' ? '' : 'Словарь общий: переводы исчезнут у всех, кто в нём работает.\n\n') + 'Файл меню не изменится. Вернуть словарь можно в течение 30 дней кнопкой «Вернуть удалённое».')) { const n = D.remove(D.list().map((x) => x.k)); window.say('Словарь очищен: удалено ' + dishes(n) + '.'); } }
     })[c.dataset.c]();
   });
   find.addEventListener('input', () => { limit = 200; render(); });
@@ -340,6 +353,7 @@ window.menuDict = (() => {
     } else render();
   }
   D.onChange(() => { if (!timer) timer = setTimeout(refresh, 30); });
+  document.addEventListener('menu:role', mayClear);
   window.addEventListener('storage', (e) => { if (e.key === C.KEY || e.key === null) { D.reload(); refresh(); } });      // словарь изменили в другой вкладке
 
   /* ---------- события меню ---------- */
@@ -356,5 +370,5 @@ window.menuDict = (() => {
   const box = document.getElementById('weekContainer'); let bt = 0;
   if (box) box.addEventListener('change', () => { clearTimeout(bt); bt = setTimeout(paint, 60); });
 
-  return { check, busy: () => !!busy, open: () => { view = 'all'; limit = 200; find.value = ''; render(); }, changes, absorb, paint };
+  return { check, busy: () => !!busy, open: () => { view = 'all'; limit = 200; find.value = ''; render(); }, changes, absorb, paint, modal, shut, excel, mark, dishes };
 })();

@@ -1,0 +1,22 @@
+// Правила доступа к общему словарю (Firebase, проект gen-menu).
+// Вставить в консоли: Firestore → Rules → Publish. Почты вписывать только там, строчными буквами: этот файл виден всем.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function mail() { return request.auth.token.email; }
+    function dev()  { return request.auth != null && mail() == 'ПОЧТА_РАЗРАБОТЧИКА'; }
+    function user() { return dev() || (request.auth != null && mail() in ['ПОЧТА_ОСНОВНАЯ', 'ПОЧТА_ЗАПАСНАЯ']); }
+    function mine() { return user() && request.resource.data.by == mail(); }
+    function again() { return user() && request.resource.data == resource.data; }
+
+    match /dict/{id}   { allow read, write: if user(); }
+    match /set/{id}    { allow read: if user(); allow write: if dev(); }
+    match /menus/{id}  { allow create: if mine(); allow update: if again(); allow read, delete: if dev(); }
+    match /fails/{id}  { allow create: if mine(); allow update: if again(); allow read, delete: if dev(); }
+    match /edits/{id}  { allow create: if mine(); allow read, delete: if dev(); }
+    match /usage/{id}  { allow create, update: if mine(); allow read, delete: if dev(); }
+    match /copies/{id} { allow create: if mine(); allow get: if user(); allow read, delete: if dev(); }
+    match /parts/{id}  { allow create: if user(); allow read, delete: if dev(); }
+    match /dev/{id}    { allow read: if dev(); }
+  }
+}

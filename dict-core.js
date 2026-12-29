@@ -53,12 +53,12 @@
   const fits = (lang, v, ru) => !!clean(v) && clean(v).length <= 40 + clean(ru).length * 4 && (lang === 'en' ? !CYR.test(v) && /[a-z]/i.test(v) : CYR.test(v));
 
   /* Одна опечатка: одинаковая длина с одной заменой либо одна лишняя буква. Числа должны совпадать. */
+  const nums = (s) => (s.match(/\d+/g) || []).join();
   function typo(a, b) {
     if (a === b || Math.min(a.length, b.length) < 7 || Math.abs(a.length - b.length) > 1) return false;
-    if ((a.match(/\d+/g) || []).join() !== (b.match(/\d+/g) || []).join()) return false;
     let i = 0; while (i < a.length && a[i] === b[i]) i++;
     let x = a.length - 1, y = b.length - 1; while (x >= i && y >= i && a[x] === b[y]) { x--; y--; }
-    return x - i <= 0 && y - i <= 0;
+    return (x - i <= 0 && y - i <= 0) && nums(a) === nums(b);                                    // числа сверяем последними: это самое долгое
   }
 
   /* ---------- общий словарь: что считать одним и тем же ----------
@@ -207,6 +207,24 @@
         const n = change((d) => { let c = 0; for (const k in last.gone) if (!d[k]) { d[k] = last.gone[k]; c++; } return c; });
         try { store.setItem(TRASH, JSON.stringify(t)); } catch (e) { /* ignore */ }
         return n;
+      },
+
+      /* Вернуть удалённые блюда (из журнала разработчика): существующие не трогает */
+      bring: (rows) => change((d) => {
+        let n = 0; rows.forEach((x) => { const k = keyOf(x.ru), e = tidy(k, x); if (k && e && !d[k]) { e.at = Date.now(); d[k] = e; n++; } }); return n;
+      }),
+      /* Чем копия отличается от словаря и замена словаря копией. Лишние блюда уходят в «Вернуть удалённое» */
+      compare: (rows) => {
+        const to = {}, r = { add: 0, edit: 0, del: 0, to }; rows.forEach((x) => { const k = keyOf(x.ru), e = tidy(k, x); if (k && e) to[k] = e; });
+        Object.keys(to).forEach((k) => { if (!data[k]) r.add++; else if (!alike(sigs(data[k]), sigs(to[k]))) r.edit++; });
+        r.del = Object.keys(data).filter((k) => !to[k]).length; return r;
+      },
+      replace: (to) => {
+        const gone = change((d) => {
+          const g = {}; Object.keys(d).forEach((k) => { if (!to[k]) { g[k] = d[k]; delete d[k]; } });
+          Object.keys(to).forEach((k) => { if (!d[k] || !alike(sigs(d[k]), sigs(to[k]))) d[k] = Object.assign({}, to[k], { at: Date.now() }); }); return g;
+        });
+        if (Object.keys(gone).length) toTrash(gone);
       },
 
       /* ---------- сверка с общим словарём ----------

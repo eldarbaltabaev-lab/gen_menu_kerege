@@ -151,7 +151,9 @@ function texts(d,it){
   return {ru, kk:kk.v, en:en.v, cell:{kk,en}};
 }
 
-function say(t,bad){const m=$("#msg");m.textContent=t;m.style.color=bad?"var(--warn)":"var(--mute)";}
+function say(t,bad){
+  if(bad&&/^(Ошибка|Не удалось)/.test(t))window.journal.fail("сайт",t);      // сбой попадёт в журнал разработчика
+  const m=$("#msg");m.textContent=t;m.style.color=bad?"var(--warn)":"var(--mute)";}
 
 window.say = say; window.texts = texts; window.get = get; window.selKey = selKey;
 window.ensureSel = ensureSel; window.fmt = fmt; window.wday = wday; window.fileText = fileText; window.effectiveRu = effectiveRu;
@@ -474,13 +476,14 @@ let html = `
 }
 /* эффект стиля после удачного действия (штамп, чайки или звёзды) приходит из /common/fx.js; без него ничего не происходит */
 const cheer=t=>{try{window.SUITE&&SUITE.cheer&&SUITE.cheer(t)}catch(e){}};
+const savedAs=name=>document.dispatchEvent(new CustomEvent('menu:saved',{detail:name}));   // журнал: файл сохранён (dict.js)
 async function saveFile(filename,data){
   try{
     const url=URL.createObjectURL(new Blob([data]));
     const a=document.createElement("a");a.href=url;a.download=filename;
     document.body.append(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),60000);
-    say("Готово: "+filename);cheer("Готово");
+    say("Готово: "+filename);cheer("Готово");savedAs(filename);
   }catch(e){say("Не удалось сохранить: "+((e&&e.message)||e),true)}
 }
 function saveBlob(filename,blob){
@@ -488,7 +491,7 @@ function saveBlob(filename,blob){
   const a=document.createElement("a");a.href=url;a.download=filename;
   document.body.append(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),60000);
-  say("Готово: "+filename);cheer("Готово");
+  say("Готово: "+filename);cheer("Готово");savedAs(filename);
 }
 
 $("#file").onchange=async e=>{

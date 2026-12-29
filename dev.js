@@ -1,0 +1,180 @@
+/* =====================================================================
+   dev.js — панель разработчика. Загружает её dict-cloud.js и только тому входу, который правила Firestore
+   считают разработчиком. Сотруднику сервер этих данных не отдаст, даже если открыть файл вручную.
+   ===================================================================== */
+window.devPanel = (() => {
+  'use strict';
+  const M = window.menuDict, J = window.journal, D = window.DICT, C = window.DictCore, api = () => window.dictCloud.api();
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)], DAY = 864e5, KEEP = 60, NAME = { kk: 'казахский', en: 'английский' };
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const p2 = (n) => String(n).padStart(2, '0'), when = (t) => { const d = new Date(t); return p2(d.getDate()) + '.' + p2(d.getMonth() + 1) + '.' + d.getFullYear() + ', ' + p2(d.getHours()) + ':' + p2(d.getMinutes()); };
+  const many = (n, one, few, lot) => (n % 10 === 1 && n % 100 !== 11 ? one : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? few : lot);
+  const dm = (s) => s.slice(8, 10) + '.' + s.slice(5, 7), who = (x) => x.who || x.by || 'без имени', big = (n) => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+$)/g, '\u202f');
+  const TABS = [['sum', 'Сводка'], ['menus', 'Меню'], ['edits', 'Правки словаря'], ['ai', 'ИИ'], ['copies', 'Копии'], ['fails', 'Сбои'], ['note', 'Объявление']];
+  let tab = 'sum', data = null, trouble = '', person = '', word = '', more = 60, box = null;
+
+  /* ---------- данные с сервера ---------- */
+  async function load() {
+    const { S, db } = api(), last = (col, n) => S.getDocs(S.query(S.collection(db, col), S.orderBy('at', 'desc'), S.limit(n))).then((r) => r.docs.map((d) => Object.assign({}, d.data(), { id: d.id })));
+    const [menus, edits, fails, usage, copies, total] = await Promise.all([
+      last('menus', 500), last('edits', more), last('fails', 100), S.getDocs(S.query(S.collection(db, 'usage'), S.where('day', '>=', J.day(Date.now() - 30 * DAY)))).then((r) => r.docs.map((d) => d.data())),
+      last('copies', 200), S.getCountFromServer(S.collection(db, 'menus')).then((r) => r.data().count)]);
+    data = { menus, edits, fails, usage, copies: copies.slice(0, KEEP), total, at: Date.now() };
+    if (copies.length > KEEP) drop(copies.slice(KEEP)).catch((e) => console.warn('старые копии:', e));
+  }
+  async function wipe(refs) { const { S, db } = api(); for (let i = 0; i < refs.length; i += 100) { const b = S.writeBatch(db); refs.slice(i, i + 100).forEach(([c, id]) => b.delete(S.doc(db, c, id))); await b.commit(); } }
+  const drop = (list) => wipe(list.flatMap((x) => [['copies', x.id], ...Array.from({ length: x.parts || 0 }, (_, i) => ['parts', x.id + '~' + i])]));
+  async function refresh() {
+    trouble = ''; draw();
+    try { await load(); } catch (e) { console.error(e); trouble = e.code === 'permission-denied' ? 'сервер не открыл журнал: проверьте правила Firestore' : 'не удалось загрузить: ' + (e.code || e.message); }
+    draw();
+  }
+
+  /* ---------- расход ИИ ---------- */
+  function spend() {
+    const today = J.day(), days = {}, models = {}, people = {}, lim = {};
+    data.usage.forEach((u) => Object.entries(u.m || {}).forEach(([name, m]) => {
+      const d = days[u.day] = days[u.day] || { req: 0, busy: 0, err: 0, tin: 0, tout: 0 }; for (const k in d) d[k] += Number(m[k]) || 0;
+      const p = people[who(u)] = people[who(u)] || { req: 0, t: 0 }; p.req += m.req || 0; p.t += (m.tin || 0) + (m.tout || 0);
+      if (m.lim && m.full > ((lim[name] || {}).at || 0)) lim[name] = { n: m.lim, at: m.full };
+      if (u.day !== today) return;
+      const t = models[name] = models[name] || { req: 0, busy: 0, full: 0 }; t.req += m.req || 0; t.busy += m.busy || 0; t.full = Math.max(t.full, m.full || 0);
+    }));
+    const hand = Number((api().shared.ai || {}).limit) || 0;
+    Object.keys(models).forEach((n) => { const m = models[n]; m.lim = (lim[n] || {}).n || hand; m.left = m.full ? 0 : m.lim ? Math.max(0, m.lim - m.req) : null; });
+    return { today: days[today] || { req: 0, busy: 0, err: 0, tin: 0, tout: 0 }, days, models, people, hand };
+  }
+  /* когда лимит обновится, по местному времени */
+  function resets() { const d = J.day(); let t = Math.ceil(Date.now() / 36e5) * 36e5; for (let i = 0; i < 26 && J.day(t) === d; i++) t += 36e5; return p2(new Date(t).getHours()) + ':00'; }
+
+  /* ---------- рисунки: один ряд столбиков, подпись при наведении ---------- */
+  function bars(list, title) {
+    const max = Math.max(1, ...list.map((x) => x.v)), step = Math.ceil(list.length / 6);
+    return `<figure class="dv-fig"><figcaption>${title}</figcaption><div class="dv-plot"><span class="dv-max">${big(max)}</span>` + list.map((x) => `<i class="dv-col" tabindex="0" data-tip="${esc(x.tip)}" aria-label="${esc(x.tip)}"><b style="height:${x.v ? Math.max(3, x.v / max * 100) : 0}%"></b></i>`).join('') + '</div><div class="dv-axis">' + list.map((x, i) => `<span>${i % step === 0 ? esc(x.x) : ''}</span>`).join('') + '</div></figure>';
+  }
+  const table = (head, rows, empty) => (rows.length ? `<div class="dv-scroll"><table class="dict-table dc-tab dv-tab"><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => '<tr>' + r.map((c, i) => `<td data-t="${head[i]}">${c}</td>`).join('') + '</tr>').join('')}</tbody></table></div>` : `<p class="dc-note">${empty}</p>`);
+  const card = (name, value, sub) => `<div class="dv-card"><span>${name}</span><b>${value}</b><small>${sub}</small></div>`;
+  const weekOf = (m) => esc(m.from + ' – ' + m.to);
+
+  const VIEW = {
+    sum() {
+      const s = spend(), now = new Date(), month = data.menus.filter((m) => { const d = new Date(m.at); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); }), L = data.menus[0];
+      const uniq = (a) => new Set(a.map((m) => m.from)).size, is = D.issues(), recent = data.fails.filter((f) => f.at > Date.now() - 7 * DAY), ed = data.edits.filter((e) => e.at > Date.now() - 7 * DAY);
+      const top = Object.entries(s.models).sort((a, b) => b[1].req - a[1].req)[0], left = !top ? (s.hand ? 'осталось около ' + s.hand : 'сегодня не использовался') : top[1].left === null ? 'лимит не указан, впишите его во вкладке «ИИ»' : top[1].full ? 'лимит модели ' + esc(top[0]) + ' исчерпан' : 'осталось около ' + top[1].left + ' из ' + top[1].lim;
+      const days = Array.from({ length: 30 }, (_, i) => J.day(Date.now() - (29 - i) * DAY)), mon = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getTime(); };
+      const weeks = Array.from({ length: 12 }, (_, i) => { const d = new Date(mon(Date.now())); d.setDate(d.getDate() - (11 - i) * 7); return d; });
+      return '<div class="dv-cards">' + card('Меню за месяц', uniq(month), many(uniq(month), 'неделя', 'недели', 'недель') + ' с готовым меню<br>скачиваний: ' + month.length + ', за всё время: ' + data.total) +
+        card('Последнее меню', L ? esc(who(L)) : '—', L ? when(L.at) + '<br>' + weekOf(L) + ', ' + esc(L.what) + ', ' + esc(L.fmt) : 'меню ещё не скачивали') +
+        card('ИИ сегодня', big(s.today.req) + ' <em>' + many(s.today.req, 'запрос', 'запроса', 'запросов') + '</em>', left + '<br>обновится в ' + resets()) +
+        card('Словарь', big(D.size()), 'не проверено: ' + is.wait.length + ', без перевода: ' + is.empty.length + '<br>правок за неделю: ' + ed.reduce((n, e) => n + (e.n || 0), 0)) +
+        card('Сбои за 7 дней', recent.length, recent.length ? esc(recent[0].where) + ', ' + when(recent[0].at) : 'всё спокойно') + '</div>' +
+        bars(weeks.map((d) => { const a = data.menus.filter((m) => mon(m.at) === d.getTime()), n = uniq(a), x = p2(d.getDate()) + '.' + p2(d.getMonth() + 1); return { v: n, x, tip: 'Неделя с ' + x + ': меню ' + n + ', скачиваний ' + a.length }; }), 'Меню по неделям') +
+        bars(days.map((d) => { const x = s.days[d] || { req: 0, busy: 0 }; return { v: x.req, x: dm(d), tip: dm(d) + ': запросов ' + x.req + (x.busy ? ', отказов по лимиту ' + x.busy : '') }; }), 'Запросы к ИИ за 30 дней');
+    },
+    menus() {
+      const by = {}; data.menus.forEach((m) => { by[who(m)] = (by[who(m)] || 0) + 1; }); if (!by[person]) person = '';
+      const list = data.menus.filter((m) => !person || who(m) === person);
+      return '<div class="dc-chips">' + [['', 'Все', data.menus.length], ...Object.entries(by).map(([n, c]) => [n, n, c])].map(([v, n, c]) => `<button type="button" class="tl-chip${v === person ? ' on' : ''}" data-p="${esc(v)}">${esc(n)} ${c}</button>`).join('') + '</div>' +
+        table(['Когда', 'Кто', 'Неделя', 'Что скачали', 'Блюд', 'Без перевода'], list.slice(0, 200).map((m) => [when(m.at), '<b>' + esc(who(m)) + '</b>', weekOf(m), esc(m.what) + ', ' + esc(m.fmt) + '<small>' + esc(m.file) + '</small>', m.n, m.miss || m.wait ? (m.miss || 0) + (m.wait ? '<small>не проверено: ' + m.wait + '</small>' : '') : '0']), 'Скачанных меню пока нет.') + (data.total > data.menus.length ? '<p class="dc-note">Показаны последние ' + data.menus.length + ' из ' + data.total + '.</p>' : '');
+    },
+    edits() { return `<div class="dc-add"><input id="dvWord" placeholder="Найти блюдо…" value="${esc(word)}" autocomplete="off" aria-label="Найти блюдо"></div><div id="dvEdits">${editList()}</div>`; },
+    ai() {
+      const s = spend(), a = api().shared.ai || {}, key = typeof a.key === 'string' ? a.key : '';
+      return '<p class="dc-note">Google не сообщает остаток по ключу. Сайт считает свои запросы сам и вычитает их из лимита. Лимит действует на каждую модель отдельно и обновляется в ' + resets() + ' по вашему времени. Если этим ключом пользуются где-то ещё, те запросы здесь не видны.</p>' +
+        `<form class="dc-add dv-form" id="dvKey"><label>Ключ ИИ для всех компьютеров<input name="key" type="password" autocomplete="off" placeholder="${key ? 'Задан, заканчивается на ' + esc(key.slice(-4)) : 'Не задан'}"></label><label>Запросов в день на модель<input name="limit" type="number" min="0" step="1" value="${Number(a.limit) || ''}" placeholder="Сколько даёт Google"></label><button class="tl-btn dc-hot">Сохранить</button>${key ? '<button type="button" class="tl-btn" data-a="nokey">Убрать ключ</button>' : ''}</form>` +
+        '<h3>Сегодня по моделям</h3>' + table(['Модель', 'Запросов', 'Лимит', 'Осталось'], Object.entries(s.models).sort((x, y) => y[1].req - x[1].req).map(([n, m]) => [esc(n), m.req + (m.busy ? '<small>отказов по лимиту: ' + m.busy + '</small>' : ''), m.lim || 'не указан', m.full ? '<b>0</b><small>исчерпан в ' + when(m.full).slice(-5) + '</small>' : m.left === null ? '—' : 'около ' + m.left]), 'Сегодня ИИ не вызывали.') +
+        '<h3>По дням</h3>' + table(['День', 'Запросов', 'Отказов по лимиту', 'Ошибок', 'Отправлено текста', 'Получено текста'], Object.entries(s.days).sort((x, y) => (x[0] < y[0] ? 1 : -1)).map(([d, x]) => [dm(d), x.req, x.busy, x.err, big(x.tin), big(x.tout)]), 'За 30 дней запросов не было.') +
+        '<h3>Кто пользовался за 30 дней</h3>' + table(['Кто', 'Запросов', 'Текста всего'], Object.entries(s.people).sort((x, y) => y[1].req - x[1].req).map(([n, x]) => [esc(n), x.req, big(x.t)]), 'Пока никто.') + '<p class="dc-note">Текст посчитан в токенах: это единица, в которой Google считает расход, примерно несколько букв.</p>';
+    },
+    copies() {
+      return '<p class="dc-note">Копия делается сама раз в день, когда первый человек входит в общий словарь. Хранятся последние ' + KEEP + ', более старые удаляются.</p><div class="dc-cmds"><button type="button" class="tl-btn dc-hot" data-a="copy">Сделать копию сейчас</button></div>' +
+        table(['Копия', 'Блюд', 'Кто открыл', ''], data.copies.map((c) => [when(c.at), c.n, esc(who(c)), `<button type="button" class="tl-btn" data-back="${esc(c.id)}">Вернуть словарь</button> <button type="button" class="tl-btn" data-xls="${esc(c.id)}">Excel</button>`]), 'Копий пока нет.');
+    },
+    fails() { return (data.fails.length ? '<div class="dc-cmds"><button type="button" class="tl-btn" data-a="nofails">Очистить список</button></div>' : '') + table(['Когда', 'У кого', 'Где', 'Что случилось'], data.fails.map((f) => [when(f.at), '<b>' + esc(who(f)) + '</b>', esc(f.where), esc(f.text) + '<small>' + esc(f.page) + '</small>']), 'Сбоев нет.'); },
+    note() {
+      const n = api().shared.note || {};
+      return '<p class="dc-note">Объявление появится вверху сайта у всех, кто вошёл в общий словарь, без обновления страницы. Каждый закроет его кнопкой «Понятно».</p>' +
+        `<form class="dv-note" id="dvNote"><textarea name="text" maxlength="500" rows="4" placeholder="Например: в пятницу до 12:00 меню не загружайте" aria-label="Текст объявления">${esc(n.text || '')}</textarea><div class="dc-cmds"><button class="tl-btn dc-hot">Показать всем</button>${n.text ? '<button type="button" class="tl-btn" data-a="nonote">Убрать объявление</button>' : ''}</div></form>` + (n.text ? '<p class="dc-note">Сейчас показано с ' + when(n.at) + '.</p>' : '');
+    }
+  };
+
+  /* ---------- правки словаря ---------- */
+  const FROM = { file: 'из файла', ai: 'ИИ', google: 'Google', hand: 'вручную' };
+  const now = (it) => D.value(it.ru, it.l);
+  function editList() {
+    const q = word.trim().toLowerCase(), out = data.edits.map((e, i) => ({ e, i, items: (e.items || []).map((it, j) => ({ it, j })).filter(({ it }) => !q || it.ru.toLowerCase().includes(q)) })).filter((x) => (q ? x.items.length : x.items.length || x.e.ok));
+    if (!out.length) return '<p class="dc-note">' + (q ? 'По этому блюду правок не найдено.' : 'Правок пока нет.') + '</p>';
+    const rank = ({ it }) => (it.why ? 0 : it.del ? 1 : it.was ? 2 : 3);             // исправления ИИ, удаления и замены выше новых переводов
+    return out.map(({ e, i, items }) => {
+      items.sort((x, y) => rank(x) - rank(y));
+      const row = ({ it, j }) => {
+        const src = it.why ? 'исправил ИИ: ' + it.why : it.now ? (it.s === 'h' ? 'вручную' : FROM[it.o] || '') : '';
+        const can = it.del ? !D.has(it.ru) : now(it) !== it.was;
+        return `<li><span><b>${esc(it.ru)}</b> ` + (it.del ? 'удалено' : `<small>${NAME[it.l] || ''}</small> ` + (it.was ? '<s>' + esc(it.was) + '</s> → ' : '') + (it.now ? esc(it.now) : '<i>убрано</i>') + (src ? ` <small>${esc(src)}</small>` : '')) + `</span>${can && (it.del || it.was) ? `<button type="button" class="tl-btn" data-r="${i}.${j}">Вернуть</button>` : ''}</li>`;
+      };
+      const head = [items.length && 'правок: ' + items.length, e.ok && 'проверено: ' + e.ok].filter(Boolean).join(', '), body = '<ul>' + items.slice(0, 6).map(row).join('') + '</ul>' + (items.length > 6 ? `<details><summary>Ещё ${items.length - 6}</summary><ul>${items.slice(6).map(row).join('')}</ul></details>` : '');
+      return `<section class="dv-edit"><h4>${when(e.at)} · ${esc(who(e))} <small>${head}</small></h4>${items.length ? body : ''}</section>`;
+    }).join('') + (data.edits.length >= more ? '<div class="dc-more"><button type="button" class="tl-btn" data-a="more">Показать раньше</button></div>' : '');
+  }
+  function revert(it) {
+    if (it.del) D.bring([{ ru: it.ru, kk: it.kk, en: it.en }]); else D.set(it.ru, it.l, it.was, { s: 'h', o: 'hand' });
+    window.say('«' + it.ru + '»: ' + (it.del ? 'возвращено в словарь.' : 'вернули «' + it.was + '».'));
+  }
+
+  /* ---------- копии ---------- */
+  async function copyRows(id) {
+    const { S, db } = api(), c = data.copies.find((x) => x.id === id), parts = await Promise.all(Array.from({ length: c.parts }, (_, i) => S.getDoc(S.doc(db, 'parts', id + '~' + i))));
+    if (parts.some((p) => !p.exists())) throw new Error('копия повреждена'); return { c, rows: JSON.parse(parts.map((p) => p.data().s).join('')) };
+  }
+
+  /* ---------- окно ---------- */
+  function draw() {
+    if (!box) return;
+    box.innerHTML = '<div class="dv-tabs" role="tablist">' + TABS.map(([k, n]) => `<button type="button" role="tab" aria-selected="${k === tab}" class="tl-chip${k === tab ? ' on' : ''}" data-tab="${k}">${n}</button>`).join('') + `<button type="button" class="tl-btn dv-again" data-a="again">${data ? 'Обновить' : 'Загружаю…'}</button></div>` +
+      (trouble ? `<div class="dc-line bad"><b>Панель: ${esc(trouble)}</b></div>` : '') + (data ? `<div class="dv-body">${VIEW[tab]()}</div>` : trouble ? '' : '<p class="dc-note">Загружаю данные…</p>');
+  }
+  const save = async (id, x) => { const { S, db, sign } = api(); await S.setDoc(S.doc(db, 'set', id), Object.assign({}, x, { at: Date.now() }, sign())); };
+  const settle = () => new Promise((r) => setTimeout(r, 300));                     // настройки приходят обратно через подписку
+  async function act(f, done) { try { await f(); await settle(); if (done) window.say(done); } catch (e) { console.error(e); window.say('Не удалось: ' + (e.code || e.message), true); } draw(); }
+
+  async function click(e) {
+    const b = e.target.closest('button'); if (!b) return; const s = b.dataset;
+    if (s.tab) { tab = s.tab; draw(); } else if ('p' in s) { person = s.p; draw(); }
+    else if (s.r) { const [i, j] = s.r.split('.'); revert(data.edits[i].items[j]); $('#dvEdits', box).innerHTML = editList(); }
+    else if (s.xls) act(async () => { const { c, rows } = await copyRows(s.xls); M.excel(rows.sort((x, y) => x.ru.localeCompare(y.ru)).map((x) => [x.ru, x.kk ? x.kk.v : '', x.en ? x.en.v : '', M.mark(x)[1]]), 'Копия_словаря_от_' + c.id.slice(0, 10)); });
+    else if (s.back) act(async () => {
+      const { c, rows } = await copyRows(s.back), d = D.compare(rows);
+      if (!d.add && !d.edit && !d.del) { window.say('Словарь и так совпадает с этой копией.'); return; }
+      if (!confirm('Вернуть словарь на ' + when(c.at) + '?\n\nПоявится блюд: ' + d.add + '\nИзменится: ' + d.edit + '\nУдалится: ' + d.del + '\n\nЭто увидят все, кто работает в общем словаре.')) return;
+      await api().saveCopy(api().today() + '_' + p2(new Date().getHours()) + p2(new Date().getMinutes()) + p2(new Date().getSeconds())); D.replace(d.to); await load(); window.say('Словарь возвращён на ' + when(c.at) + '. Перед этим сделана копия.');
+    });
+    else if (s.a === 'again') refresh(); else if (s.a === 'more') { more += 100; refresh(); }
+    else if (s.a === 'copy') act(async () => { const d = new Date(); await api().saveCopy(api().today() + '_' + p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds())); await load(); }, 'Копия словаря сделана.');
+    else if (s.a === 'nofails') { if (confirm('Удалить из журнала все сбои? Вернуть их будет нельзя.')) act(async () => { const { S, db } = api(), all = await S.getDocs(S.collection(db, 'fails')); await wipe(all.docs.map((d) => ['fails', d.id])); await load(); }, 'Список сбоев очищен.'); }
+    else if (s.a === 'nonote') act(() => save('note', { text: '' }), 'Объявление убрано.');
+    else if (s.a === 'nokey') { if (confirm('Убрать общий ключ ИИ? На других компьютерах ИИ перестанет работать, пока вы не зададите новый.')) act(() => save('ai', { key: '', limit: Number((api().shared.ai || {}).limit) || 0 }), 'Общий ключ убран.'); }
+  }
+  function submit(e) {
+    e.preventDefault(); const f = e.target;
+    if (f.id === 'dvNote') { const t = f.text.value.trim(); if (!t) { window.say('Напишите текст объявления.', true); return; } act(() => save('note', { text: t }), 'Объявление показано всем.'); }
+    if (f.id === 'dvKey') { const old = api().shared.ai || {}; act(() => save('ai', { key: f.key.value.trim() || old.key || '', limit: Math.max(0, Math.round(Number(f.limit.value) || 0)) }), 'Настройки ИИ сохранены для всех компьютеров.'); }
+  }
+  function open(t) {
+    const m = M.modal('devPanel', 'Панель разработчика', true);
+    if (!box) {
+      box = $('.modal-body', m); box.addEventListener('click', click); box.addEventListener('submit', submit);
+      box.addEventListener('input', (e) => { if (e.target.id === 'dvWord') { word = e.target.value; $('#dvEdits', box).innerHTML = editList(); } });
+      const tip = document.createElement('div'); tip.className = 'dv-tip'; tip.hidden = true; m.append(tip);
+      const on = (e) => { const c = e.target.closest && e.target.closest('.dv-col'); tip.hidden = !c; if (!c) return; tip.textContent = c.dataset.tip; const r = c.getBoundingClientRect(), w = tip.offsetWidth; tip.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px'; tip.style.top = r.top - tip.offsetHeight - 6 + 'px'; };
+      box.addEventListener('mouseover', on); box.addEventListener('focusin', on); box.addEventListener('mouseleave', () => { tip.hidden = true; }); box.addEventListener('scroll', () => { tip.hidden = true; }, true);
+    }
+    if (t) tab = t; m.classList.remove('hide'); refresh();
+  }
+
+  /* кнопка в шапке сайта, видна только разработчику */
+  const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn alt'; btn.id = 'devBtn'; btn.textContent = 'Разработчик'; btn.onclick = () => window.dictCloud.panel();
+  document.querySelector('nav.dock').append(btn);
+  const gate = () => { const ok = window.dictCloud.role() === 'dev'; btn.hidden = !ok; if (!ok) { data = null; const m = document.getElementById('devPanel'); if (m) { M.shut(m); if (box) box.innerHTML = ''; } } };
+  document.addEventListener('menu:role', gate); gate();
+  return { open };
+})();
