@@ -477,13 +477,15 @@ let html = `
   
   return new Promise(res => finalCanvas.toBlob(b => res(b), 'image/jpeg', 0.95));
 }
+/* эффект стиля после удачного действия (штамп, чайки или звёзды) приходит из /common/fx.js; без него ничего не происходит */
+const cheer=t=>{try{window.SUITE&&SUITE.cheer&&SUITE.cheer(t)}catch(e){}};
 async function saveFile(filename,data){
   try{
     const url=URL.createObjectURL(new Blob([data]));
     const a=document.createElement("a");a.href=url;a.download=filename;
     document.body.append(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),60000);
-    say("Готово: "+filename);
+    say("Готово: "+filename);cheer("Готово");
   }catch(e){say("Не удалось сохранить: "+((e&&e.message)||e),true)}
 }
 function saveBlob(filename,blob){
@@ -491,7 +493,7 @@ function saveBlob(filename,blob){
   const a=document.createElement("a");a.href=url;a.download=filename;
   document.body.append(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),60000);
-  say("Готово: "+filename);
+  say("Готово: "+filename);cheer("Готово");
 }
 
 $("#file").onchange=async e=>{
@@ -517,7 +519,7 @@ $("#file").onchange=async e=>{
     sel2.value=0;
     $("#step2").classList.remove("hide");
     say(f.name+": недель — "+window.weeks.length+". Показана неделя 1.");
-    renderWeek();
+    renderWeek();cheer("Меню загружено");
   }catch(err){say("Не удалось прочитать файл: "+err.message,true)}
 };
 

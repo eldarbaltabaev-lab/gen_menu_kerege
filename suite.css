@@ -18,13 +18,14 @@ html.suite:not([data-s=sea]) {
   --shadow-card: var(--s-sh); --mb: var(--s-mb); --ml: var(--s-ml); --md: var(--s-md);
   --r: var(--s-r); --serif: var(--s-fh); --sans: var(--s-f);
 }
-html.suite:not([data-s=sea]) body { background: var(--s-bgx) no-repeat, var(--s-bg); }
+html.suite:not([data-s=sea]) body { background: var(--s-page); }
 html.suite:not([data-s=sea]) h1 { color: var(--ink); }
 /* морские украшения остаются только в «Море» */
 html.suite:not([data-s=sea]) body::after, html.suite:not([data-s=sea]) .waves, html.suite:not([data-s=sea]) .hanko,
 html.suite:not([data-s=sea]) .lbl::before, html.suite:not([data-s=sea]) .enso, html.suite:not([data-s=sea]) .day-header::after,
 html.suite:not([data-s=sea]) .g-stage { display: none !important; }
 html.suite:not([data-s=sea]) .top { margin-bottom: 26px; min-height: 0; }
+@media (min-width: 761px) { html.suite:not([data-s=sea]) .top { margin-bottom: 96px; } }   /* место для картинки стиля */
 html.suite:not([data-s=sea]) .day-header { background: var(--s-btn); padding-bottom: 12px; }
 html.suite:not([data-s=sea]) .nw-hero { padding-bottom: 22px; background: var(--s-soft); }
 html.suite:not([data-s=sea]) .drop-zone { background: var(--s-pp2); border-color: var(--s-bd2); }
