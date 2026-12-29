@@ -115,31 +115,9 @@ function parseWb(wb){
 
 const get=(w,lang,r,c)=>clean(((w[lang]||w.ru)[r]||[])[c]);
 
-// Глобальная память переводов (сохраняется в браузере)
-// Сравнение без учёта регистра и лишних пробелов, «ё» = «е»: «фрукты» найдёт «Фрукты».
-const normKey = s => String(s == null ? "" : s).toLowerCase().replace(/ё/g, "е").replace(/\s+/g, " ").trim();
-window.TM = {
-  data: JSON.parse(localStorage.getItem('translation_memory') || '{}'),
-  _idx: null,
-  get: function(ruText) {
-    if (this.data[ruText]) return this.data[ruText];
-    const n = normKey(ruText);
-    if (!n) return {};
-    if (!this._idx) { this._idx = {}; for (const k in this.data) { const nk = normKey(k); if (!this._idx[nk]) this._idx[nk] = k; } }
-    const real = this._idx[n];
-    return (real && this.data[real]) || {};
-  },
-  set: function(ruText, lang, text) {
-    if (!ruText || !text) return;
-    if (!this.data[ruText]) { this.data[ruText] = {}; this._idx = null; }
-    this.data[ruText][lang] = text;
-    localStorage.setItem('translation_memory', JSON.stringify(this.data));
-  }
-};
-
 // Исправление названия блюда действует ТОЛЬКО в той карточке, где вы его сделали:
 // ключ привязан к неделе, строке таблицы и дню, на другие дни и недели правка не распространяется.
-// (Переводы из словаря остаются общими: их ищут по русскому названию.)
+// (Переводы общие: они лежат в словаре, dict-core.js, и ищутся по русскому названию.)
 const ruKey = (d,it) => "rn@" + (d.w && d.w.num) + ":" + (it.isCustom ? "c" + it.key : it.r) + ":" + d.col;
 // Русское название с учётом вашей правки в этой карточке
 function effectiveRu(d,it,origRu){
@@ -147,67 +125,78 @@ function effectiveRu(d,it,origRu){
   return clean(o !== undefined ? o : origRu);
 }
 
+// Что написано в файле меню
+const fileText=(d,it,lang)=>it.isCustom?(it[lang]||""):get(d.w,lang,it.r,d.col);
+
 function texts(d,it){
   // Оригинальный русский текст из Excel и название с учётом вашей правки
-  const origRu = it.isCustom ? (it.ru||"") : get(d.w, "ru", it.r, d.col);
+  const origRu = fileText(d,it,"ru");
   const ru = effectiveRu(d,it,origRu);
   // Название исправлено вручную: переводы из Excel относились к старому названию и уже не подходят
   const renamed = ru !== clean(origRu);
 
-  const ov=(lang)=>{
-    if(lang==="ru") return ru;
-    // 1. Ручные правки перевода (привязаны к русскому названию с учётом правки)
-    const k = lang + "|" + ru;
-    if(window.overrides[k]!==undefined) return window.overrides[k];
-    // 2. Глобальная память переводов (словарь)
-    if (ru) { const mem = window.TM.get(ru); if (mem[lang]) return mem[lang]; }
-    // 3. Название исправлено, а в словаре его нет: пусто, перевод пойдёт вместе с остальными
-    if (renamed) return "";
-    // 4. Иначе то, что написано в Excel
-    if(it.isCustom) return it[lang]||"";
-    return get(d.w,lang,it.r,d.col);
+  // Перевод вместе с отметкой: { v — текст, s — 'n' не проверен, 'a' проверил ИИ, 'h' проверили вы, … }
+  const cell=(lang)=>{
+    // 1. Поле, которое вы сейчас правите или очистили
+    const o = window.overrides[lang + "|" + ru];
+    if(o!==undefined) return {v:o,s:o?"h":"n",o:"hand"};
+    const file = renamed ? "" : fileText(d,it,lang);
+    // 2. Словарь. Если он отличается от файла только регистром или пробелами, оставляем как в файле
+    const c = ru && window.DICT.cell(ru,lang);
+    if(c && c.v) return Object.assign({},c,{v:window.DictCore.same(c.v,file)?file:c.v});
+    // 3. Иначе то, что написано в Excel. У переименованного блюда пусто: перевод пойдёт вместе с остальными
+    return {v:file,s:"n",o:"file"};
   };
-
-  const t={ru:ov("ru"),kk:ov("kk"),en:ov("en")};
-  t.warn=!t.ru||!t.kk||!t.en||t.kk===t.ru||/[А-Яа-яЁё]/.test(t.en)||!/[А-Яа-яЁё]/.test(t.ru);
-  return t;
+  const kk=cell("kk"), en=cell("en");
+  return {ru, kk:kk.v, en:en.v, cell:{kk,en}};
 }
 
 function say(t,bad){const m=$("#msg");m.textContent=t;m.style.color=bad?"var(--warn)":"var(--mute)";}
 
 window.say = say; window.texts = texts; window.get = get; window.selKey = selKey;
-window.ensureSel = ensureSel; window.fmt = fmt; window.wday = wday;
+window.ensureSel = ensureSel; window.fmt = fmt; window.wday = wday; window.fileText = fileText; window.effectiveRu = effectiveRu;
 
-// Подсветка поля, где перевода нет или он совпадает с русским
-function markDup(e,lang,val,ruVal){ e.classList.toggle("dup", lang!=="ru" && (val===ruVal || !val)); }
+// Пометка поля: dup — перевода нет, unv — перевод не проверен, aifix — ошибку исправил ИИ
+function markInp(e,lang,c,ru){
+  if(lang==="ru")return;
+  const miss=window.DictCore.missing(lang,c,ru), unv=!miss&&c.s==="n", fix=!miss&&!!c.was;
+  e.classList.toggle("dup",miss); e.classList.toggle("unv",unv); e.classList.toggle("aifix",fix);
+  const t=miss?"Перевода нет":unv?"Перевод не проверен":fix?"Исправил ИИ. Было: «"+c.was+"»"+(c.why?". "+c.why:""):"";
+  if(t)e.title=t;else e.removeAttribute("title");
+}
 
-// Пересчитывает карточки блюда (общие переводы могли измениться), не трогая поле, в котором вы печатаете
+// Пересчитывает карточки (все или одного блюда), не трогая поле, в котором вы печатаете
 const _refreshTimers={};
-function scheduleRefresh(origRu){ clearTimeout(_refreshTimers[origRu]); _refreshTimers[origRu]=setTimeout(()=>refreshSameDish(origRu,false),350); }
-function refreshSameDish(origRu,announce,thisRow){
+function scheduleRefresh(origRu){ clearTimeout(_refreshTimers[origRu]); _refreshTimers[origRu]=setTimeout(()=>refreshCards(origRu),350); }
+function refreshCards(origRu){
   document.querySelectorAll("#weekContainer .item").forEach(row=>{
-    if(row.dataset.orig!==origRu||!row._ctx)return;
+    if(!row._ctx||(origRu!==undefined&&row.dataset.orig!==origRu))return;
     const t=texts(row._ctx.dayObj,row._ctx.it);
     ["ru","kk","en"].forEach(lang=>{
       const e=row._inp[lang]; if(!e)return;
-      if(document.activeElement!==e) e.value=t[lang]||"";
-      markDup(e,lang,t[lang],t.ru);
+      if(document.activeElement!==e&&e.value!==(t[lang]||"")) e.value=t[lang]||"";
+      markInp(e,lang,t.cell[lang],t.ru);
     });
   });
-  if(!announce||!thisRow||!thisRow._ctx)return;
-  const eff=effectiveRu(thisRow._ctx.dayObj,thisRow._ctx.it,origRu);
-  if(eff===clean(origRu)){say("Название как в файле: «"+eff+"».");return;}
+}
+window.refreshCards = refreshCards;
+// Название исправлено: сразу говорим, есть ли для него перевод в словаре
+function announceRename(row){
+  const {dayObj,it}=row._ctx, orig=fileText(dayObj,it,"ru"), eff=effectiveRu(dayObj,it,orig);
+  if(eff===clean(orig)){say("Название как в файле: «"+eff+"».");return;}
   if(!eff){say("Название пустое.",true);return;}
-  const mem=window.TM.get(eff);
-  if(mem.kk&&mem.en)say("«"+eff+"»: перевод найден в словаре.");
-  else if(mem.kk||mem.en)say("«"+eff+"»: в словаре есть только "+(mem.kk?"казахский":"английский")+". Остальное переведётся кнопкой «Google» или «ИИ».");
+  const kk=window.DICT.value(eff,"kk"), en=window.DICT.value(eff,"en");
+  if(kk&&en)say("«"+eff+"»: перевод найден в словаре.");
+  else if(kk||en)say("«"+eff+"»: в словаре есть только "+(kk?"казахский":"английский")+". Остальное переведётся кнопкой «Google» или «ИИ».");
   else say("«"+eff+"»: в словаре нет. Нажмите «Google» или «ИИ», блюдо переведётся вместе с остальными.");
 }
+const saveOverrides=()=>{try{localStorage.setItem('manual_overrides', JSON.stringify(window.overrides))}catch(e){}};
+window.saveOverrides=saveOverrides;
 
 function createItemRow(dayObj,day,mealKey,it){
   const t=texts(dayObj,it);
   const sk=selKey(day,mealKey);
-  const origRu = it.isCustom ? (it.ru||"") : get(dayObj.w, "ru", it.r, dayObj.col);
+  const origRu = fileText(dayObj,it,"ru");
 
   const row=document.createElement("label");
   row.className="item";
@@ -222,40 +211,46 @@ function createItemRow(dayObj,day,mealKey,it){
   const body=document.createElement("div");
   body.className="item-body";
 
-  const addEdit=(cls,lang,val)=>{
+  const addEdit=(cls,lang)=>{
     const e=document.createElement("input");
-    e.type="text";e.className=cls;e.value=val||"";e.placeholder="—";
-    markDup(e,lang,val,t.ru);
+    e.type="text";e.className=cls;e.value=t[lang]||"";e.placeholder="—";
+    markInp(e,lang,t.cell[lang],t.ru);
 
     e.onclick=ev=>ev.stopPropagation();
     e.oninput=()=>{
       const v=e.value.trim();
       // Название с учётом правки: к нему привязаны переводы (само название хранится под исходным из Excel)
       const eff=effectiveRu(dayObj,it,origRu);
-      const orig=it.isCustom?(it[lang]||""):get(dayObj.w,lang,it.r,dayObj.col);
-      // У переименованного блюда сравнивать с Excel нечего: там перевод старого названия
-      const base=(lang==="ru"||eff===clean(origRu))?orig:"";
       const key=lang==="ru"?ruKey(dayObj,it):lang+"|"+eff;      // название: только эта карточка; перевод: общий по русскому тексту
 
-      if(v===base) delete window.overrides[key];
+      if(lang==="ru"&&v===clean(origRu)) delete window.overrides[key];
       else window.overrides[key]=v;
+      saveOverrides();                                          // чтобы правки не слетали после F5
 
-      // Сохраняем в браузер, чтобы правки не слетали после F5
-      localStorage.setItem('manual_overrides', JSON.stringify(window.overrides));
-
-      if(lang!=="ru") markDup(e,lang,v,eff);
+      if(lang!=="ru") markInp(e,lang,{v,s:v?"h":"n",o:"hand"},eff);
       scheduleRefresh(origRu);
     };
-    // Закончили править название: сразу ищем его в словаре и сообщаем результат
-    if(lang==="ru") e.onchange=()=>refreshSameDish(origRu,true,row);
+    e.onchange=()=>{
+      // Закончили править название: сразу ищем его в словаре и сообщаем результат
+      if(lang==="ru"){refreshCards(origRu);announceRename(row);return;}
+      // Закончили править перевод: он уходит в словарь с отметкой «проверено вами», ИИ его больше не меняет
+      const v=clean(e.value), eff=effectiveRu(dayObj,it,origRu), key=lang+"|"+eff;
+      if(v&&window.DictCore.isDish(eff)){
+        window.DICT.set(eff,lang,v,{s:"h",o:"hand"}); delete window.overrides[key];
+        say(window.DICT.saved()?"«"+eff+"»: ваш перевод сохранён в словарь.":"Словарь не сохранился: память браузера заполнена.",!window.DICT.saved());
+      }else if(!v&&window.DICT.value(eff,lang)){
+        window.DICT.set(eff,lang,""); say("«"+eff+"»: перевод убран из меню и из словаря.");
+      }
+      saveOverrides(); refreshCards(origRu);
+    };
 
     row._inp[lang]=e;
     body.appendChild(e);
   };
 
-  addEdit("ru","ru",t.ru);
-  addEdit("o","kk",t.kk);
-  addEdit("o","en",t.en);
+  addEdit("ru","ru");
+  addEdit("o","kk");
+  addEdit("o","en");
 
   row.append(cb,body);
   return row;
@@ -520,6 +515,7 @@ $("#file").onchange=async e=>{
     $("#step2").classList.remove("hide");
     say(f.name+": недель — "+window.weeks.length+". Показана неделя 1.");
     renderWeek();cheer("Меню загружено");
+    document.dispatchEvent(new CustomEvent("menu:loaded"));   // словарь забирает переводы из файла (dict.js)
   }catch(err){say("Не удалось прочитать файл: "+err.message,true)}
 };
 

@@ -162,6 +162,8 @@
         return r;
       };
     }
+    const ob = window.saveBlob;                    // неделя в JPEG сохраняется через saveBlob
+    if (typeof ob === 'function') window.saveBlob = function (...a) { const r = ob.apply(this, a); finishProgress(true); return r; };
   })();
 
   /* =====================================================================
@@ -448,6 +450,7 @@
     const my = ++token;
     const busy = $('#tlBusy', modal), img = $('#tlImg', modal), info = $('#tlInfo', modal);
     busy.classList.add('on');
+    Object.assign($('#tlDl', modal).dataset, { day: c.d, k: c.mk });        // по ним dict.js знает, какие блюда скачивают
     const w = curWeek();
     const dayObj = { w, col: 2 + c.d, serial: c.serial };
     let blob;

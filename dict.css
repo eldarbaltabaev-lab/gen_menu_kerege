@@ -1,0 +1,60 @@
+/* dict.css — словарь: пометки в карточках, панель под выбором недели, окна (см. dict.js) */
+/* перевод не проверен — пунктир снизу; ошибку исправил ИИ — тонкая сплошная линия */
+.week-container .item input[type="text"].unv { border-bottom: 1px dashed var(--neon-3); }
+.week-container .item input[type="text"].aifix { border-bottom: 1px solid var(--neon-2); }
+
+.dc-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; margin: 14px 0 4px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--input-bg); }
+.dc-bar:empty { display: none; }
+.dc-dot { width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--neon-2); }
+.dc-bar.warn .dc-dot { background: var(--neon-3); }
+.dc-bar.busy .dc-dot { background: var(--neon); animation: dcPulse 1s ease-in-out infinite alternate; }
+@keyframes dcPulse { to { opacity: .25; } }
+.dc-text { flex: 1; min-width: 200px; font-weight: 600; font-size: 14px; line-height: 1.45; }
+.dc-bar .tl-btn, .dc-tools .tl-btn, .dc-tab .tl-btn, .dc-more .tl-btn { padding: 8px 13px; border-radius: 8px; white-space: nowrap; }
+.tl-btn.dc-hot { border-color: var(--neon); color: var(--neon); }
+.tl-btn:disabled { opacity: .45; cursor: default; }
+
+.dc-note { margin: 0 0 14px; color: var(--mute); font-size: 14px; line-height: 1.5; }
+.dc-line { display: grid; gap: 4px; margin-bottom: 12px; padding: 11px 14px; border-left: 3px solid var(--neon-3); background: var(--input-bg); line-height: 1.5; }
+.dc-line.bad { border-left-color: var(--warn); }
+.dc-line span { font-size: 14px; color: var(--mute); overflow-wrap: anywhere; }
+.dc-acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.dc-acts .btn { flex: 1 1 170px; margin: 0; }
+.dc-junk { display: grid; gap: 4px; max-height: 46vh; overflow: auto; }
+.dc-junk label { display: flex; gap: 11px; align-items: flex-start; padding: 9px 10px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.dc-junk input { width: 19px; height: 19px; margin-top: 2px; flex: none; accent-color: var(--neon); }
+.dc-junk small, .dc-tab small, #dictBody small { display: block; margin-top: 2px; color: var(--mute); font-size: 12.5px; line-height: 1.4; }
+
+.dc-tools { display: grid; gap: 10px; margin: 0 26px 8px; }
+.dc-chips, .dc-cmds, .dc-old, .dc-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.dc-chips .tl-chip { padding: 6px 12px; }
+.dc-old:empty, .dc-add.hide { display: none; }
+.dc-old { padding: 9px 12px; border: 1px dashed var(--line-strong); border-radius: 8px; font-size: 13.5px; }
+.dc-old span { flex: 1; min-width: 200px; }
+.dc-add input { flex: 1 1 150px; min-width: 0; padding: 9px 11px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; }
+.dc-add input:focus { outline: none; border-color: var(--neon); box-shadow: 0 0 0 3px var(--ring); }
+#dictBody td { vertical-align: top; }
+#dictBody .dc-ru { width: 25%; padding: 14px 8px 8px 12px; font-weight: 600; overflow-wrap: anywhere; }
+#dictBody small { padding: 0 10px 4px; overflow-wrap: anywhere; }
+#dictBody small button { padding: 0; border: 0; background: none; color: var(--neon); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.dc-st { width: 130px; padding-top: 13px !important; }
+.dc-mark { font-size: 12.5px; font-weight: 700; white-space: nowrap; color: var(--mute); }
+.dc-mark::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--neon-2); }
+.dc-mark.wait::before { background: var(--neon-3); } .dc-mark.bad::before { background: var(--warn); } .dc-mark.fix::before { background: var(--neon); }
+.dc-do { width: 84px; white-space: nowrap; text-align: right; }
+.dict-del { width: 34px; height: 34px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--ink); cursor: pointer; font-size: 16px; line-height: 1; opacity: .6; }
+.dict-del:hover, .dict-del:focus-visible { opacity: 1; background: var(--input-bg-hover); border-color: var(--line-strong); }
+.dc-more { padding: 20px !important; text-align: center; color: var(--mute); }
+.dc-tab td { vertical-align: top; padding: 10px 12px; overflow-wrap: anywhere; } .dc-tab td:last-child { width: 96px; text-align: right; }
+.dc-tab s { color: var(--mute); }
+
+@media (max-width: 768px) {
+  .ui #msg { width: calc(100vw - 24px); max-width: none; box-sizing: border-box; }
+  #dictModal .modal-content { overflow: auto; } #dictModal .modal-body { flex: none; overflow: visible; }
+  #dictModal .modal-header { position: sticky; top: 0; z-index: 2; background: var(--modal-bg); }
+  .dc-tools { margin: 0 18px 6px; }
+  .dc-tab thead, #dictModal .dict-table thead { display: none; }
+  .dc-tab tr, #dictBody tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .dc-tab td, #dictBody td { display: block; width: auto !important; padding: 3px 4px !important; border: 0; text-align: left !important; }
+  #dictBody .dc-st, #dictBody .dc-do { display: inline-block; vertical-align: middle; margin-right: 10px; }
+}
