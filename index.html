@@ -3,10 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="/common/suite.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<title>gen_menu</title>
-<link rel="stylesheet" href="styles.css">
-<link rel="stylesheet" href="wide.css">
+<title>Генерация Меню</title>
+<link rel="stylesheet" href="styles.css?v=1">
+<link rel="stylesheet" href="wide.css?v=1">
+<link rel="stylesheet" href="suite.css?v=1">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
@@ -14,12 +16,13 @@
 <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
 </head>
 <body>
+<suite-bar></suite-bar>
 <main>
   <header class="top">
     <div class="brand">
       <span class="hanko" aria-hidden="true"></span>
       <div>
-        <h1>Меню</h1>
+        <h1>Генерация Меню</h1>
         <p class="sub">Загрузите меню (.xlsx) и работайте с ним.</p>
       </div>
     </div>
@@ -158,12 +161,17 @@
       <span class="hanko" aria-hidden="true"></span>
       <div>
         <h2>Что нового?</h2>
-        <p class="nw-ver">Версия 5.1 · Море</p>
+        <p class="nw-ver">Версия 5.2 · Один стиль на всех сайтах</p>
       </div>
       <button class="modal-close" id="closeUpdate" aria-label="Закрыть">&times;</button>
     </div>
     <div class="modal-body">
-      <div class="nw-sec">Новое в версии 5.1</div>
+      <div class="nw-sec">Новое в версии 5.2</div>
+      <div class="nw-list">
+      <article class="nw-item is-new"><span class="nw-k" aria-hidden="true">↔</span><div><h3>Общая строка сверху<span class="nw-tag">Новое</span></h3><p>Переход на «Главную», «Подсчёт заявок на питание» и «Проверку отчётов по питанию» в этой же вкладке браузера.</p></div></article>
+      <article class="nw-item is-new"><span class="nw-k" aria-hidden="true">◐</span><div><h3>Три стиля на выбор<span class="nw-tag">Новое</span></h3><p>Строгий, Море и Аврора, светлая или тёмная тема. Выбор запоминается и действует на всех сайтах. Файлы Word и JPEG выглядят как прежде.</p></div></article>
+      </div>
+      <div class="nw-sec">Версия 5.1</div>
       <div class="nw-list">
       <article class="nw-item is-new"><span class="nw-k" aria-hidden="true">≈</span><div><h3>Морской облик<span class="nw-tag">Новое</span></h3><p>В шапке горизонт: остров с пальмами, море, закатное солнце и парусник. Эмблема — спасательный круг, у разделов — якоря, у карточек дней — гребень волны. Внизу экрана тихий прибой. Тёмная тема — ночное море под луной.</p></div></article>
       <article class="nw-item is-new"><span class="nw-k" aria-hidden="true">✦</span><div><h3>ИИ-перевод снова работает<span class="nw-tag">Исправлено</span></h3><p>Названия моделей Gemini больше не зашиты в сайт: он сам узнаёт у Google доступные версии и берёт самые свежие. Ошибки стали понятными: видно, если не подходит ключ или закончился лимит.</p></div></article>
@@ -218,16 +226,16 @@
 </main>
 
 <!-- ВАЖНО: Сначала script.js, затем script-translate.js -->
-<script src="script.js"></script>
-<script src="translater.js"></script>
-<script src="tools.js"></script>
-<script src="ui.js"></script>
-<script src="daydl.js"></script>
-<script src="help.js"></script>
-<script src="newyear.js"></script>
-<script src="wide.js"></script>
-<script src="session.js"></script>
-<script src="gulls.js"></script>
+<script src="script.js?v=1"></script>
+<script src="translater.js?v=1"></script>
+<script src="tools.js?v=1"></script>
+<script src="ui.js?v=1"></script>
+<script src="daydl.js?v=1"></script>
+<script src="help.js?v=1"></script>
+<script src="newyear.js?v=1"></script>
+<script src="wide.js?v=1"></script>
+<script src="session.js?v=1"></script>
+<script src="gulls.js?v=1"></script>
 
 </body>
 </html>

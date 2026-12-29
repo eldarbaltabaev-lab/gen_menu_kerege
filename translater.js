@@ -658,6 +658,11 @@ if (currentTheme === 'dark') {
   document.documentElement.setAttribute('data-theme', 'dark');
   themeToggleBtn.textContent = '☀️ Светлая';
 }
+// Ссылка с «Главной» сразу на словарь или справку: /gen_menu_kerege/#slovar, #spravka
+window.addEventListener('load', () => {
+  const id = { '#slovar': 'dictBtn', '#spravka': 'helpBtn' }[location.hash], b = id && document.getElementById(id);
+  if (b) { b.click(); history.replaceState(null, '', location.pathname); }
+});
 
 // Обработчик клика
 if (themeToggleBtn) {
