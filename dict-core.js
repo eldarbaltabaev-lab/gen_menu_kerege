@@ -10,6 +10,7 @@
        was  — что было до исправления ИИ, why — почему исправил
        hint — предложение ИИ к переводу, который проверили вы (сам ИИ его не меняет)
    Хранится в браузере, ключ menu_dict_v2. Удалённое лежит 30 дней в menu_dict_trash.
+   Общий словарь на сервере: сверка — meet() здесь, связь — dict-cloud.js.
    ===================================================================== */
 (function (root, make) {
   const api = make();
@@ -60,6 +61,24 @@
     return x - i <= 0 && y - i <= 0;
   }
 
+  /* ---------- общий словарь: что считать одним и тем же ----------
+     Отпечаток перевода вместе с отметкой; пустая строка — перевода нет. */
+  const sig = (c) => (c && c.v ? JSON.stringify([c.v, c.s, c.o || '', c.was || '', c.why || '', c.hint ? [c.hint.v, c.hint.why || ''] : 0]) : '');
+  const sigs = (e) => ({ kk: sig(e.kk), en: sig(e.en) }), alike = (a, b) => a.kk === b.kk && a.en === b.en;
+  const RANK = { n: 1, a: 2, h: 3 };
+  /* запись с сервера: берём только понятные поля */
+  function tidy(id, x) {
+    if (!x || typeof x.ru !== 'string' || keyOf(x.ru) !== id) return null;
+    const str = (s, n) => (typeof s === 'string' ? clean(s).slice(0, n) : ''), e = { ru: str(x.ru, 400), at: Number(x.at) || 0 };
+    LANGS.forEach((l) => {
+      const c = x[l], v = c && str(c.v, 2000); if (!v) return;
+      const r = e[l] = { v, s: RANK[c.s] ? c.s : 'n', o: ['file', 'ai', 'google', 'hand'].includes(c.o) ? c.o : 'hand' };
+      if (str(c.was, 2000)) { r.was = str(c.was, 2000); r.why = str(c.why, 200); }
+      if (c.hint && str(c.hint.v, 2000)) r.hint = { v: str(c.hint.v, 2000), why: str(c.hint.why, 200) };
+    });
+    return e;
+  }
+
   function create(store) {
     const read = (k, d) => { try { return JSON.parse(store.getItem(k)) || d; } catch (e) { return d; } };
     let data = read(KEY, {}), subs = [], broken = false;
@@ -78,6 +97,10 @@
       const e = d[k] = d[k] || { ru: clean(ru) };
       if (clean(v)) e[lang] = Object.assign({ v: clean(v) }, m); else delete e[lang];
       e.at = Date.now();
+    };
+    const toTrash = (gone) => {
+      const t = read(TRASH, []).filter((x) => Date.now() - x.at < KEEP); t.push({ at: Date.now(), gone });
+      try { store.setItem(TRASH, JSON.stringify(t)); } catch (e) { /* возврат станет недоступен, словарь цел */ }
     };
     const waits = (e) => LANGS.some((l) => e[l] && e[l].v && e[l].s === 'n');
 
@@ -151,6 +174,7 @@
       takeHint: (k, lang, yes) => change((d) => {
         const c = d[k] && d[k][lang]; if (!c || !c.hint) return;
         if (yes) d[k][lang] = { v: c.hint.v, s: 'h', o: 'ai' }; else delete c.hint;
+        d[k].at = Date.now();
       }),
 
       /* ---------- что в словаре не так ---------- */
@@ -174,8 +198,7 @@
       remove: (keys) => {
         const gone = change((d) => { const g = {}; keys.forEach((k) => { if (d[k]) { g[k] = d[k]; delete d[k]; } }); return g; });
         if (!Object.keys(gone).length) return 0;
-        const t = read(TRASH, []).filter((x) => Date.now() - x.at < KEEP); t.push({ at: Date.now(), gone });
-        try { store.setItem(TRASH, JSON.stringify(t)); } catch (e) { /* возврат станет недоступен, словарь цел */ }
+        toTrash(gone);
         return Object.keys(gone).length;
       },
       trash: () => { const t = read(TRASH, []).filter((x) => Date.now() - x.at < KEEP); return t.length ? Object.keys(t[t.length - 1].gone).length : 0; },
@@ -184,8 +207,45 @@
         const n = change((d) => { let c = 0; for (const k in last.gone) if (!d[k]) { d[k] = last.gone[k]; c++; } return c; });
         try { store.setItem(TRASH, JSON.stringify(t)); } catch (e) { /* ignore */ }
         return n;
+      },
+
+      /* ---------- сверка с общим словарём ----------
+         cloud — что на сервере, base — отпечатки того, что было одинаковым в прошлый раз, skip — что сейчас отправляется.
+         Поменяли с одной стороны — берётся новое. Поменяли с обеих — важнее проверенное: вами, потом ИИ, потом непроверенное;
+         при равных отметках — более позднее. Удалённое на другом компьютере попадает в «Вернуть удалённое». */
+      meet: (cloud, base, skip) => {
+        if (!broken) reload();
+        const out = { push: {}, base: {}, next: {}, got: 0, gone: 0, added: 0 }, gone = {}; let dirty = false;
+        for (const k of new Set([...Object.keys(data), ...Object.keys(cloud), ...Object.keys(base)])) {
+          const L = data[k], X = cloud[k], B = base[k];
+          if (skip && skip.has(k)) { if (B) out.base[k] = B; continue; }
+          if (!X && !L) continue;
+          if (!X) {
+            if (B && alike(sigs(L), B)) { gone[k] = L; delete data[k]; out.gone++; dirty = true; continue; }
+            out.push[k] = { ru: L.ru, at: L.at || 0, kk: L.kk || null, en: L.en || null }; out.next[k] = sigs(L); if (!B) out.added++;
+            continue;
+          }
+          const x = sigs(X);
+          if (!L) {
+            if (B && alike(x, B)) { out.push[k] = null; out.base[k] = B; continue; }
+            data[k] = JSON.parse(JSON.stringify(X)); out.base[k] = x; out.got++; dirty = true; continue;
+          }
+          const m = sigs(L), up = {}; let take = false;
+          LANGS.forEach((l) => {
+            const b = B ? B[l] : ''; if (m[l] === x[l]) return;
+            const r = (c) => (c && c.v ? RANK[c.s] || 1 : 0), d = r(L[l]) - r(X[l]);
+            if (m[l] !== b && (x[l] === b || d > 0 || (d === 0 && (L.at || 0) > X.at))) { up[l] = L[l] || null; return; }
+            if (X[l]) L[l] = JSON.parse(JSON.stringify(X[l])); else delete L[l];
+            take = true;
+          });
+          if (take) { L.at = Math.max(L.at || 0, X.at); out.got++; dirty = true; }
+          if (Object.keys(up).length) { out.push[k] = Object.assign({ ru: X.ru, at: L.at || 0 }, up); out.next[k] = sigs(L); if (B) out.base[k] = B; } else out.base[k] = x;
+        }
+        if (out.gone) toTrash(gone);
+        if (dirty) { try { store.setItem(KEY, JSON.stringify(data)); broken = false; } catch (e) { broken = true; } subs.forEach((f) => f()); }
+        return out;
       }
     };
   }
-  return { create, keyOf, same, isDish, missing, fits, typo, clean, KEY, TRASH };
+  return { create, keyOf, same, isDish, missing, fits, typo, clean, tidy, KEY, TRASH };
 });

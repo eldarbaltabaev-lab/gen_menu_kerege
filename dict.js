@@ -16,6 +16,7 @@ window.menuDict = (() => {
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const num = (n, a, b, c) => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? b : c);
   const dishes = (n) => num(n, 'блюдо', 'блюда', 'блюд'), hasKey = () => { try { return !!localStorage.getItem('gemini_api_key'); } catch (e) { return false; } };
+  const cloud = () => (window.dictCloud ? window.dictCloud.state() : 'off');        // общий словарь: dict-cloud.js
   let busy = '', trouble = '';                    // что сейчас делает ИИ и чем кончилась последняя неудача
 
   /* ---------- обход меню ---------- */
@@ -190,7 +191,7 @@ window.menuDict = (() => {
     bar.innerHTML = `<i class="dc-dot"></i><span class="dc-text">${esc(text)}</span>` +
       (ch ? `<button type="button" class="tl-btn dc-hot" data-b="diff">Что изменилось: ${ch}</button>` : '') +
       (!busy && bad ? (hasKey() ? `<button type="button" class="tl-btn" data-b="${t.wait.length ? 'check">Проверить' : 'tr">Перевести'} ИИ</button>` : '<button type="button" class="tl-btn" data-b="key">Настроить ИИ</button>') : '') +
-      '<button type="button" class="tl-btn" data-b="dict">Словарь</button>';
+      `<button type="button" class="tl-btn" data-b="dict">${{ on: 'Общий словарь', off: 'Словарь: войти', wait: 'Словарь: соединяюсь' }[cloud()] || 'Словарь: нет связи'}</button>`;
   }
   bar.addEventListener('click', (e) => {
     const b = e.target.closest('[data-b]'); if (!b) return;
@@ -296,7 +297,7 @@ window.menuDict = (() => {
       junk: showJunk,
       xls: () => excel(D.list().sort((a, b) => a.ru.localeCompare(b.ru)).map((x) => [x.ru, x.kk ? x.kk.v : '', x.en ? x.en.v : '', mark(x)[1]]), 'Словарь_меню'),
       undo: () => { const n = D.undo(); window.say('Возвращено в словарь: ' + dishes(n) + '.'); },
-      clear: () => { if (confirm('Удалить из словаря все переводы (' + dishes(D.size()) + ')?\n\nФайл меню не изменится. Вернуть словарь можно в течение 30 дней кнопкой «Вернуть удалённое».')) { const n = D.remove(D.list().map((x) => x.k)); window.say('Словарь очищен: удалено ' + dishes(n) + '.'); } }
+      clear: () => { if (confirm('Удалить из словаря все переводы (' + dishes(D.size()) + ')?\n\n' + (cloud() === 'off' ? '' : 'Словарь общий: переводы исчезнут у всех, кто в нём работает.\n\n') + 'Файл меню не изменится. Вернуть словарь можно в течение 30 дней кнопкой «Вернуть удалённое».')) { const n = D.remove(D.list().map((x) => x.k)); window.say('Словарь очищен: удалено ' + dishes(n) + '.'); } }
     })[c.dataset.c]();
   });
   find.addEventListener('input', () => { limit = 200; render(); });
@@ -343,6 +344,7 @@ window.menuDict = (() => {
 
   /* ---------- события меню ---------- */
   async function take() {
+    if (cloud() === 'wait') { window.say('Получаю общий словарь…'); await window.dictCloud.wait(); if (!window.weeks.length) return; }
     const n = absorb(window.weeks); refresh();
     if (!D.saved()) { window.say('Словарь не сохранился: память браузера заполнена.', true); return; }
     if (D.pending().length) await check(n ? 'В словарь из файла: ' + dishes(n) + '.' : '');
@@ -354,5 +356,5 @@ window.menuDict = (() => {
   const box = document.getElementById('weekContainer'); let bt = 0;
   if (box) box.addEventListener('change', () => { clearTimeout(bt); bt = setTimeout(paint, 60); });
 
-  return { check, busy: () => !!busy, open: () => { view = 'all'; limit = 200; find.value = ''; render(); }, changes, absorb };
+  return { check, busy: () => !!busy, open: () => { view = 'all'; limit = 200; find.value = ''; render(); }, changes, absorb, paint };
 })();

@@ -64,4 +64,58 @@ t('память браузера заполнена: словарь честно
   const s = store(), d = C.create(s); s.setItem = () => { throw new Error('quota'); }; d.absorb(file('Чай', 'Шәй', 'Tea')); assert.equal(d.saved(), false); assert.equal(d.value('Чай', 'en'), 'Tea');
   d.absorb(file('Сок', '', 'Juice')); assert.equal(d.size(), 2);
 });
+
+/* ---------- общий словарь: сервер понарошку, отправка как в dict-cloud.js ---------- */
+const copy = (x) => JSON.parse(JSON.stringify(x));
+const pc = (server) => {
+  const p = { d: C.create(store()), base: {} };
+  p.meet = () => {
+    const cloud = {}; Object.keys(server).forEach((k) => { cloud[k] = C.tidy(k, copy(server[k])); });
+    const r = p.d.meet(cloud, p.base); p.base = r.base;
+    for (const [k, e] of Object.entries(r.push)) {
+      if (!e) { delete server[k]; delete p.base[k]; continue; }
+      const x = server[k] = server[k] || {}; for (const f in e) { if (e[f] === null) delete x[f]; else x[f] = copy(e[f]); } p.base[k] = r.next[k];
+    }
+    return r;
+  };
+  return p;
+};
+const hand = { s: 'h', o: 'hand' }, look = (d) => d.list().map((e) => [e.k, e.kk, e.en].map((x) => JSON.stringify(x && x.v ? [x.v, x.s] : x && x.length ? x : 0)).join()).sort().join('\n');
+t('общий: первый отдаёт, второй получает, повторная сверка ничего не шлёт', () => {
+  const s = {}, a = pc(s), b = pc(s); a.d.absorb([...file('Чай', 'Шәй', 'Tea'), ...file('Кофе', 'Кофе', 'Coffee')]);
+  assert.equal(a.meet().added, 2); assert.equal(b.meet().got, 2); for (const x of [a, b]) { const r = x.meet(); assert.deepEqual([r.push, r.got, r.gone], [{}, 0, 0]); }
+});
+t('общий: непроверенное из файла не затирает проверенное на сервере', () => {
+  const s = {}, a = pc(s), b = pc(s); a.d.set('Компот', 'en', 'Fruit compote', hand); a.meet(); b.d.absorb(file('Компот', 'Компот', 'Fish soup')); b.meet(); a.meet();
+  for (const x of [a, b]) { assert.equal(x.d.value('Компот', 'en'), 'Fruit compote'); assert.equal(x.d.value('Компот', 'kk'), 'Компот'); }
+});
+t('общий: правки двух языков одного блюда складываются', () => {
+  const s = {}, a = pc(s), b = pc(s); a.d.absorb(file('Плов', 'Палау', 'Pilaf')); a.meet(); b.meet(); a.d.set('Плов', 'kk', 'Еттен палау', hand); b.d.set('Плов', 'en', 'Plov', hand); a.meet(); b.meet(); a.meet();
+  for (const x of [a, b]) assert.deepEqual([x.d.value('Плов', 'kk'), x.d.value('Плов', 'en')], ['Еттен палау', 'Plov']);
+});
+t('общий: удаление доходит и возвращается, изменённое в это время не теряется', () => {
+  const s = {}, a = pc(s), b = pc(s); a.d.absorb([...file('Чай', 'Шәй', 'Tea'), ...file('Сок', 'Шырын', 'Juice')]); a.meet(); b.meet();
+  a.d.remove([C.keyOf('Чай'), C.keyOf('Сок')]); b.d.set('Сок', 'en', 'Fresh juice', hand); a.meet(); const r = b.meet(); a.meet();
+  assert.equal(r.gone, 1); assert.equal(b.d.trash(), 1); assert(!a.d.has('Чай') && !b.d.has('Чай')); assert.equal(a.d.value('Сок', 'en'), 'Fresh juice'); b.d.undo(); b.meet(); a.meet(); assert.equal(a.d.value('Чай', 'en'), 'Tea');
+});
+t('общий: очищенный перевод пропадает у всех', () => {
+  const s = {}, a = pc(s), b = pc(s); a.d.absorb(file('Чай', 'Шәй', 'Tea')); a.meet(); b.meet(); b.d.set('Чай', 'en', ''); b.meet(); a.meet(); assert.equal(a.d.value('Чай', 'en'), ''); assert.equal(a.d.value('Чай', 'kk'), 'Шәй');
+});
+t('общий: чужие и испорченные записи сервера не ломают словарь', () => {
+  assert.equal(C.tidy('x', null), null); assert.equal(C.tidy('x', { ru: 5 }), null); assert.equal(C.tidy('другое', { ru: 'Чай' }), null);
+  const e = C.tidy(C.keyOf('Чай'), { ru: 'Чай', at: 'вчера', kk: 'строка', en: { v: 'Tea', s: 'zzz', o: '<b>', why: 7, extra: 1 } }); assert.deepEqual(e, { ru: 'Чай', at: 0, en: { v: 'Tea', s: 'n', o: 'hand' } });
+});
+t('общий: 3 компьютера, 4000 случайных правок и сверок — у всех одно и то же', () => {
+  let x = 7; const rnd = (m) => { x = (x * 1103515245 + 12345) % 2147483648; return Math.floor(x / 65536) % m; };
+  for (let g = 0; g < 8; g++) {
+    const s = {}, P = [pc(s), pc(s), pc(s)], N = ['Чай', 'Сок', 'Плов', 'Борщ', 'Рагу овощное', 'Каша рисовая'];
+    for (let i = 0; i < 500; i++) {
+      const p = P[rnd(3)], ru = N[rnd(N.length)], l = ['kk', 'en'][rnd(2)], v = l === 'en' ? 'word' + rnd(50) : 'сөз' + rnd(50);
+      [() => p.meet(), () => p.meet(), () => p.d.set(ru, l, v, hand), () => p.d.absorb([{ ru, lang: l, v }]), () => p.d.remove([C.keyOf(ru)]), () => p.d.undo(), () => p.d.set(ru, l, ''), () => p.d.approve(C.keyOf(ru)),
+        () => { const q = p.d.ask(p.d.pending()); p.d.answer(q, q.map((z) => ({ n: z.q.n, kk: 'ok', en: 'fixed' }))); }][rnd(9)]();
+    }
+    for (let i = 0; i < 3; i++) P.forEach((p) => p.meet());
+    P.forEach((p) => { const r = p.meet(); assert.deepEqual([Object.keys(r.push).length, r.got, r.gone], [0, 0, 0]); }); assert.equal(look(P[0].d), look(P[1].d)); assert.equal(look(P[1].d), look(P[2].d));
+  }
+});
 console.log('словарь: пройдено проверок ' + n);
