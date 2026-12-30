@@ -2,9 +2,10 @@
    dict-cloud.js — общий словарь на сервере (Firebase, проект gen-menu).
    Подключать ПОСЛЕ dict.js.
 
-   • Без входа сайт работает как раньше: словарь лежит только в этом браузере.
-   • После входа словарь один на всех: каждая правка уходит на сервер, чужие правки приходят сами.
-   • Нет связи — правки копятся здесь и уйдут, когда она появится.
+   • Сайт открывается после входа (#gate в index.html). Вход помнится, выйти можно кнопкой в шапке.
+   • Словарь один на всех: каждая правка уходит на сервер, чужие правки приходят сами.
+   • Сервер не отвечает — работать можно: словарь и общий ключ ИИ лежат в этом браузере, правки уйдут потом.
+     Не вошли, а сервер молчит — в окне входа появляется «Продолжить без сервера».
    На сервере: коллекция dict, один документ на блюдо, номер документа — DictCore.keyOf(название).
    Как решаются расхождения — meet() в dict-core.js.
    Входы создаёт владелец в консоли Firebase, доступ открывают правила Firestore (см. README).
@@ -22,9 +23,10 @@ window.dictCloud = (() => {
   const SDK = (n) => 'https://www.gstatic.com/firebasejs/13.5.1/firebase-' + n + '.js', COL = 'dict', BASE = 'menu_dict_base', ON = 'menu_dict_login';
   const D = window.DICT, C = window.DictCore, get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, put = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { /* память браузера заполнена */ } };
 
-  const DAYCOPY = 'menu_dict_copy', SEEN = 'menu_note_seen', ASK = 'menu_who_ask';      // ASK — вошли заново, имя ещё не подтвердили
+  const DAYCOPY = 'menu_dict_copy', SEEN = 'menu_note_seen', ASK = 'menu_who_ask', AIK = 'menu_ai_shared';      // ASK — вошли заново, имя ещё не подтвердили; AIK — общий ключ ИИ на случай, если сервер не ответит
   let role = 'user', shared = {}, stopSet = null, turn = 0, ready = false;      // role: dev — разработчик, user — сотрудник, old — правила на сервере старые
-  let A, S, auth, db, loading = null, stop = null, cloud = null, first = true, byHand = false, stuck = false, own = false, timer = 0, waiting = [];
+  let A, S, auth, db, loading = null, stop = null, cloud = null, first = true, byHand = false, stuck = false, own = false, refuse = '', free = false, timer = 0, waiting = [];
+  /* free — работаем без входа, потому что сервер не отвечает */
   let state = 'off', note = '';                 // off — не вошли, wait — соединяюсь, on — общий, lost — нет связи, err — ошибка
   const fly = new Set();                        // блюда, которые сейчас отправляются
 
@@ -40,11 +42,19 @@ window.dictCloud = (() => {
       A = a; S = s; const x = app.initializeApp(CFG);
       auth = A.initializeAuth(x, { persistence: [A.indexedDBLocalPersistence, A.browserLocalPersistence] });      // вход помнится на этом компьютере
       db = S.getFirestore(x);
-      A.onAuthStateChanged(auth, (u) => { if (u) { put(ON, '1'); listen(); } else { put(ON, null); leave(); } });
+      A.onAuthStateChanged(auth, (u) => { if (u) { free = false; put(ON, '1'); listen(); } else nobody(); });
     })().catch((e) => { loading = null; throw e; });
   }
   const cut = () => { turn++; nameOver(); if (stop) stop(); if (stopSet) stopSet(); stop = stopSet = null; cloud = null; ready = false; first = true; stuck = false; fly.clear(); window.journal.connect(null); };
   const leave = () => { cut(); role = 'user'; takeSet({}); set('off'); };
+  /* Выйти самому: ключ ИИ из браузера убираем. text — причина для окна входа */
+  const bye = (text = '') => { refuse = text; put(ON, null); put(AIK, null); return A.signOut(auth); };
+  /* Вошедшего нет: первый раз на этом компьютере, вышли или вход отозвали. При сбое сервера Firebase вход не сбрасывает */
+  function nobody() {
+    if (free && !gated()) { leave(); return; }                                     // «Продолжить без сервера»: работу не прерываем
+    const lost = !!get(ON) && !gated(), text = refuse || (lost ? 'Вход на этом компьютере больше не действует. Войдите заново.' : ''); refuse = '';
+    put(ON, null); if (lost) put(AIK, null); openGate(text); leave();
+  }
   const mail = () => (auth && auth.currentUser && auth.currentUser.email) || '', sign = () => ({ by: mail(), who: role === 'dev' ? 'Разработчик' : window.journal.who() });
 
   /* Права. canary закрыт для всех: если он открылся, на сервере ещё старые правила, и отличить разработчика нельзя */
@@ -54,13 +64,15 @@ window.dictCloud = (() => {
     role = old ? 'old' : dev ? 'dev' : 'user';
   }
   /* Общие настройки: ключ ИИ и объявление. Приходят сразу и обновляются сами */
-  function takeSet(x) {
-    const key = (shared.ai || {}).key; shared = x;
-    if (key !== (x.ai || {}).key) document.dispatchEvent(new CustomEvent('menu:key'));
+  const key = () => (shared.ai && typeof shared.ai.key === 'string' && shared.ai.key) || get(AIK) || '';
+  function takeSet(x, server) {
+    const was = key(); shared = x;
+    if (server) put(AIK, (x.ai && typeof x.ai.key === 'string' && x.ai.key) || null);      // ключ остаётся в браузере: ИИ работает и без сервера
+    if (key() !== was) document.dispatchEvent(new CustomEvent('menu:key'));
     showNote();
   }
   const listenSet = () => new Promise((ok) => {
-    stopSet = S.onSnapshot(S.collection(db, 'set'), (snap) => { if (snap.metadata.fromCache) return; const x = {}; snap.forEach((d) => { x[d.id] = d.data(); }); takeSet(x); ok(true); }, (e) => { console.warn('настройки:', e); ok(false); });
+    stopSet = S.onSnapshot(S.collection(db, 'set'), { includeMetadataChanges: true }, (snap) => { if (snap.metadata.fromCache) return; const x = {}; snap.forEach((d) => { x[d.id] = d.data(); }); takeSet(x, true); ok(true); }, (e) => { console.warn('настройки:', e); ok(false); });
     setTimeout(ok, 6000, true);
   });
   /* Кто вошёл: права, затем имя. Пока имени нет, словарь не загружаем. Чужую почту (настройки закрыты) об имени не спрашиваем */
@@ -71,6 +83,7 @@ window.dictCloud = (() => {
       await new Promise((ok) => setTimeout(ok, 3000)); if (my !== turn) return;    // нет связи: кто вошёл, узнаем, когда она появится
     }
     const open = await mine; if (my !== turn) return;
+    if (open) pass();                                                              // сервер подтвердил доступ: открываем сайт
     if (role === 'dev') put(ASK, null); else if (open && !stuck && (get(ASK) || !window.journal.who())) { await askName(true); if (my !== turn) return; }
     ready = true; go();
   }
@@ -80,20 +93,26 @@ window.dictCloud = (() => {
     stop = S.onSnapshot(S.collection(db, COL), { includeMetadataChanges: true }, (snap) => {
       if (snap.metadata.fromCache) { if (!ready) cloud = null; if (!stuck) set('lost'); return; }      // ответ не от сервера: по нему ничего не меняем
       cloud = {}; snap.forEach((d) => { const e = C.tidy(d.id, d.data()); if (e) cloud[d.id] = e; });
+      if (!ready && state === 'lost') set('wait');                                 // сервер ответил, ждём права или имя
       go();
-    }, (e) => { if (my === turn) { stop = null; fail(e); } });
+    }, (e) => {
+      if (my !== turn) return; stop = null;
+      if (gated() && e.code === 'permission-denied') { console.error(e); bye('Этой почте доступ не открыт. Разработчику: впишите её в правила Firestore.'); return; }      // причину покажет окно входа
+      fail(e, e.code === 'permission-denied' ? 'этой почте доступ не открыт. Разработчику: проверьте правила Firestore' : e.code === 'unauthenticated' ? 'вход устарел, выйдите и войдите заново' : '');      // уже работали: сайт не закрываем
+    });
   }
   /* есть и словарь с сервера, и права: сверяем */
   function go() {
     if (!cloud || !ready || stuck) return;
+    pass();
     const start = first; state = 'on'; step(); if (stuck) return; set('on');
     if (!start) { window.journal.flush(); return; }                               // связь вернулась: досылаем журнал
     window.journal.connect(sendLog); copyToday();
     if (role === 'dev') loadPanel();
   }
-  function fail(e) {
-    console.error(e); stuck = true; nameOver(); window.journal.fail('общий словарь', e.code || e.message);
-    set('err', e.code === 'permission-denied' ? 'этому входу не открыт доступ к словарю. Впишите его почту в правила Firestore' : e.code === 'unauthenticated' ? 'вход устарел, войдите заново' : 'сервер ответил ошибкой: ' + (e.code || e.message));
+  function fail(e, why) {
+    console.error(e); stuck = true; pass(); nameOver(); window.journal.fail('общий словарь', e.code || e.message);
+    set('err', why || (e.code === 'permission-denied' ? 'сервер не принял правку, проверьте правила Firestore' : 'сервер ответил ошибкой: ' + (e.code || e.message)));
   }
 
   /* ---------- сверка: взять чужое, отправить своё ---------- */
@@ -181,60 +200,76 @@ window.dictCloud = (() => {
     if (r.got) parts.push((first ? 'получено блюд: ' : 'изменено блюд: ') + r.got);
     if (r.back && role === 'user') parts.push('из них вернулись удалённые здесь без связи: ' + r.back);
     if (r.gone) parts.push('удалено: ' + r.gone + ' (можно вернуть в окне словаря)');
-    if (first && byHand) { if (n) parts.push('отправлено: ' + n); window.say('Вы вошли, словарь теперь общий.' + (parts.length ? ' Из него ' + parts.join(', ') + '.' : '')); }
+    if (first && byHand) { if (n) parts.push('отправлено: ' + n); window.say('Вы вошли.' + (parts.length ? ' Общий словарь: ' + parts.join(', ') + '.' : '')); }
     else if (parts.length && !window.menuDict.busy()) window.say((first ? 'Общий словарь: ' : 'В общем словаре правки с другого компьютера: ') + parts.join(', ') + '.');
     byHand = false;
   }
 
-  /* ---------- строка в окне словаря ---------- */
-  const box = document.createElement('div'); box.className = 'dc-cloud';
-  box.innerHTML = '<div class="dc-bar" role="status"><i class="dc-dot"></i><span class="dc-text"></span><button type="button" class="tl-btn dc-hot" data-x="in">Войти</button><button type="button" class="tl-btn" data-x="again">Повторить</button><button type="button" class="tl-btn dc-hot" data-x="dev">Панель разработчика</button><button type="button" class="tl-btn" data-x="out">Выйти</button></div>' +
-    '<form class="dc-add hide"><input name="email" type="email" placeholder="Почта" autocomplete="username" aria-label="Почта"><input name="pass" type="password" placeholder="Пароль" autocomplete="current-password" aria-label="Пароль"><button class="tl-btn dc-hot">Войти</button><p class="dc-err" role="alert"></p></form>';
-  document.querySelector('#dictModal .dict-search-wrapper').before(box);
-  /* имя сотрудника в шапке сайта: видно, кто работает, и его можно сменить. Разработчику и без входа не показываем */
-  const who$ = document.createElement('button'); who$.type = 'button'; who$.className = 'btn alt dc-who'; who$.id = 'whoBtn'; who$.hidden = true; who$.onclick = () => askName();
-  who$.innerHTML = '<b></b><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
-  document.querySelector('nav.dock').append(who$);
-  const q = (s) => box.querySelector(s), form = q('form'), err = q('.dc-err');
+  /* ---------- окно входа: закрывает весь сайт, пока не вошли ----------
+     Разметка в index.html (#gate). Класс gated на <html> ставит ещё до загрузки скриптов сам index.html: вход помнится,
+     поэтому тот, кто уже входил, окна не видит и может работать даже без связи. */
+  const root = document.documentElement, form = document.querySelector('#gate form'), err = form.querySelector('.gt-err'), enter = form.querySelector('.btn'), skip = form.querySelector('.gt-skip');
+  const gated = () => root.classList.contains('gated');
+  const DOWN = 'Сервер не отвечает. Меню и переводы можно делать и без него.';
+  let hang = 0;
+  const rest = (text = '', free = false) => { clearTimeout(hang); err.textContent = text; skip.hidden = !free; enter.disabled = false; enter.textContent = 'Войти'; };
+  function openGate(text = '', free = false) {
+    if (gated() && !text) return;                                                  // окно уже открыто: не мешаем печатать
+    root.classList.add('gated'); rest(text, free); toForm();
+  }
+  function pass() { root.classList.remove('gated'); rest(); }
+  const down = () => { err.textContent = DOWN; skip.hidden = false; };
+  /* «Продолжить без сервера»: словарь с этого компьютера, правки уйдут после входа */
+  skip.onclick = () => { pass(); if (auth && auth.currentUser) set(state); else { free = true; set(auth ? 'off' : 'lost'); } };
+  const toForm = () => { if (matchMedia('(hover: hover)').matches) (form.email.value ? form.pass : form.email).focus(); };      // на телефоне не открываем клавиатуру сами
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault(); const mail = form.email.value.trim(), pw = form.pass.value;
+    if (!mail || !pw) { err.textContent = 'Введите почту и пароль.'; return; }
+    rest(); enter.disabled = true; enter.textContent = 'Вхожу…'; hang = setTimeout(down, 8000);
+    try { await load(); byHand = true; put(ASK, '1'); const u = auth.currentUser; await A.signInWithEmailAndPassword(auth, mail, pw); form.pass.value = ''; if (u && u.uid === auth.currentUser.uid) listen(); }      // окно закроет meetUser, когда сервер подтвердит доступ
+    catch (x) {
+      byHand = false; put(ASK, null); const c = x.code || '';
+      const text = /invalid-credential|wrong-password|user-not-found|invalid-email|INVALID/.test(c) ? 'Неверная почта или пароль.' : /too-many/.test(c) ? 'Слишком много попыток. Подождите несколько минут.' : /user-disabled/.test(c) ? 'Этот вход отключён в Firebase.' :
+        /operation-not-allowed|configuration-not-found/.test(c) ? 'В Firebase не включён вход по почте и паролю (Authentication → Sign-in method).' : '';
+      rest(text || DOWN, !text); if (!text) console.warn('вход:', x);
+    }
+  });
+
+  /* ---------- шапка сайта: имя сотрудника и «Выйти». Разработчику имя не показываем ---------- */
+  const dock = document.querySelector('nav.dock'), mk = (id, html, f) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn alt'; b.id = id; b.hidden = true; b.innerHTML = html; b.onclick = f; dock.append(b); return b; };
+  const icon = (d) => '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+  const who$ = mk('whoBtn', '<b></b>' + icon('<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>'), () => askName()); who$.classList.add('dc-who');
+  const out$ = mk('outBtn', icon('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>') + '<span>Выйти</span>', () => { if (state !== 'lost' || confirm('Сейчас нет связи с сервером. Если выйти, общий ключ ИИ из этого браузера удалится, а войти снова получится, только когда связь появится.\n\nВсё равно выйти?')) bye(); }); out$.title = 'Выйти на этом компьютере';
+
+  /* ---------- сообщение под шапкой: только когда что-то не так ---------- */
+  const warn$ = document.createElement('div'); warn$.className = 'dc-annc bad'; warn$.id = 'cloudNote'; warn$.hidden = true; warn$.setAttribute('role', 'status');
+  warn$.innerHTML = '<div><span></span></div><button type="button" class="tl-btn">Повторить</button>';
+  document.querySelector('main > header').after(warn$);
+  warn$.querySelector('button').onclick = () => {
+    if (state === 'off') openGate('', true);
+    else if (state === 'lost' && auth && auth.currentUser) { window.say('Соединяюсь с сервером…'); S.disableNetwork(db).then(() => S.enableNetwork(db)).catch((e) => console.warn('связь:', e)); }      // Firebase пробует и сам, но всё реже: просим сейчас
+    else if (auth && auth.currentUser) listen(); else start();
+  };
+  let slow = 0, long = false;                                                      // связь моргнула — молчим, нет её дольше трёх секунд — говорим
+  const status = () => ({ off: 'Вы работаете без входа: словарь только на этом компьютере. Войдите, когда сервер ответит, и правки уйдут в общий словарь.', wait: named ? 'Введите имя, и словарь загрузится.' : 'Соединяюсь с сервером…', on: fly.size ? 'Отправляю в общий словарь: ' + fly.size + '…' : 'Все правки сохранены на сервере.', lost: 'Нет связи с сервером. Работать можно: словарь' + (key() ? ' и ключ ИИ' : '') + ' есть на этом компьютере, правки уйдут, когда связь появится.', err: 'Общий словарь не работает: ' + note + '. Правки сохраняются на этом компьютере.' }[state] +
+    (state === 'on' && role === 'old' ? ' Разработчику: на сервере старые правила Firestore, поэтому панель выключена. Вставьте новые.' : ''));
   function show() {
-    const TEXT = { off: 'Словарь только на этом компьютере. Войдите, чтобы он был общим.', wait: named ? 'Введите имя, и словарь загрузится.' : 'Соединяюсь с общим словарём…', on: fly.size ? 'Отправляю в общий словарь: ' + fly.size + '…' : 'Общий словарь: все правки сохранены на сервере.', lost: 'Нет связи с общим словарём. Правки сохраняются здесь и уйдут сами, когда она появится.', err: 'Общий словарь не работает: ' + note + '. Правки сохраняются на этом компьютере.' };
-    q('.dc-text').textContent = TEXT[state] + (state === 'on' && role === 'old' ? ' Разработчику: на сервере старые правила Firestore, поэтому панель выключена. Вставьте новые.' : '');
-    q('.dc-bar').className = 'dc-bar ' + ({ on: fly.size ? 'busy' : 'good', wait: 'busy' }[state] || 'warn');
-    q('[data-x=in]').hidden = state !== 'off' || !form.classList.contains('hide');
-    q('[data-x=again]').hidden = state !== 'err' && !(state === 'lost' && !loading);
-    q('[data-x=dev]').hidden = role !== 'dev';
-    const w = window.journal.who(); who$.hidden = !ready || role === 'dev'; who$.querySelector('b').textContent = w ? 'Вы: ' + w : 'Как вас зовут?'; who$.title = w ? w + '. Нажмите, чтобы сменить имя' : 'Ввести имя';
-    q('[data-x=out]').hidden = !auth || !auth.currentUser;
-    if (state !== 'off') form.classList.add('hide');
+    if (state !== 'lost') { clearTimeout(slow); slow = 0; long = false; } else if (!slow && !long) slow = setTimeout(() => { slow = 0; long = true; show(); }, 3000);
+    warn$.hidden = gated() || !(state === 'off' || state === 'err' || (state === 'lost' && long) || (state === 'on' && role === 'old')); warn$.querySelector('span').textContent = status();
+    warn$.querySelector('button').hidden = state === 'on'; warn$.querySelector('button').textContent = state === 'off' ? 'Войти' : 'Повторить';
+    if (gated() && enter.disabled && state === 'lost' && long) down();
+    const w = window.journal.who(); who$.hidden = role === 'dev' || !(ready || (w && (state === 'lost' || state === 'err'))); who$.querySelector('b').textContent = w ? 'Вы: ' + w : 'Как вас зовут?'; who$.title = (w ? w + '. Нажмите, чтобы сменить имя. ' : 'Ввести имя. ') + status();
+    out$.hidden = !auth || !auth.currentUser;
     window.menuDict.paint();
   }
   let told = '';                                                                   // о входе и правах сообщаем только при смене, а не на каждый ответ сервера
   function set(s, n = '') {
     state = s; note = n; show();
     const now = (s === 'off') + role; if (now !== told) { told = now; document.dispatchEvent(new CustomEvent('menu:role')); }
-    if (s !== 'wait') { waiting.forEach((f) => f()); waiting = []; }
+    if (s !== 'wait' && !gated()) { waiting.forEach((f) => f()); waiting = []; }
   }
+  const start = () => { if (!gated()) set('wait'); return load().catch((e) => { console.error(e); if (gated()) down(); else set('lost'); }); };
 
-  const start = () => { set('wait'); return load().catch((e) => { console.error(e); set('lost'); }); };
-  box.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-x]'); if (!b) return;
-    if (b.dataset.x === 'in') { form.classList.remove('hide'); show(); form.email.focus(); }
-    else if (b.dataset.x === 'dev') panel();
-    else if (b.dataset.x === 'again') { if (auth && auth.currentUser) listen(); else start(); }
-    else A.signOut(auth).then(() => window.say('Вы вышли. Словарь остался на этом компьютере, новые правки уйдут в общий после входа.'));
-  });
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault(); const mail = form.email.value.trim(), pass = form.pass.value, btn = form.querySelector('button');
-    if (!mail || !pass) { err.textContent = 'Введите почту и пароль.'; return; }
-    err.textContent = ''; btn.disabled = true;
-    try { await load(); byHand = true; put(ASK, '1'); await A.signInWithEmailAndPassword(auth, mail, pass); form.reset(); }
-    catch (x) {
-      byHand = false; put(ASK, null); const c = x.code || '';
-      err.textContent = /invalid-credential|wrong-password|user-not-found|invalid-email|INVALID/.test(c) ? 'Неверная почта или пароль.' : /too-many/.test(c) ? 'Слишком много попыток. Подождите несколько минут.' : /user-disabled/.test(c) ? 'Этот вход отключён в Firebase.' :
-        /operation-not-allowed|configuration-not-found/.test(c) ? 'В Firebase не включён вход по почте и паролю (Authentication → Sign-in method).' : /network/.test(c) || !c ? 'Нет связи с сервером. Проверьте интернет.' : 'Войти не удалось: ' + c;
-    }
-    btn.disabled = false;
-  });
   /* ---------- имя: сразу после входа, до загрузки словаря ----------
      must — обязательное окно: закрыть его нельзя, можно ввести имя или выйти. Без must имя меняют кнопкой в шапке сайта. */
   let named = null;                                                                // ждёт ответа обязательного окна
@@ -250,7 +285,7 @@ window.dictCloud = (() => {
       window.journal.setWho(f.who.value); put(ASK, null);
       if (must) nameOver(); else { window.menuDict.shut(m); show(); window.say('Имя сохранено: ' + window.journal.who() + '.'); }
     };
-    if (out) out.onclick = () => A.signOut(auth);
+    if (out) out.onclick = () => bye();
     m.classList.remove('hide'); f.who.focus(); f.who.select();
     return new Promise((ok) => { if (must) named = ok; show(); });
   }
@@ -274,16 +309,18 @@ window.dictCloud = (() => {
   }));
   const panel = (tab) => { if (role !== 'dev') return false; loadPanel().then(() => window.devPanel.open(tab), (e) => window.say('Не удалось открыть панель: ' + e.message, true)); return true; };
 
-  window.addEventListener('online', () => { if (state === 'lost' && !loading) start(); });
+  window.addEventListener('online', () => { if (!loading && (gated() || state === 'lost')) { rest(); start(); } });
+  setInterval(() => { if (!auth && !loading && !gated()) load().catch(() => {}); }, 60000);      // файлы Firebase не загрузились: пробуем сами раз в минуту
 
   show();
-  if (get(ON)) start();                          // уже входили на этом компьютере
+  if (gated()) toForm(); start();
+  if (get(AIK)) setTimeout(() => document.dispatchEvent(new CustomEvent('menu:key')), 0);      // ключ с прошлого раза: кнопка ключа узнаёт о нём сразу
 
   return {
-    state: () => state, role: () => (state === 'off' ? 'user' : role), key: () => (shared.ai && typeof shared.ai.key === 'string' && shared.ai.key) || '', panel,
+    state: () => (gated() ? 'wait' : state), status, role: () => (state === 'off' ? 'user' : role), key, panel,
     /* для dev.js: на сервере эти действия всё равно разрешены только разработчику */
     api: () => ({ S, db, shared, sign, saveCopy, today }),
     /* меню загружено: сначала дождаться общего словаря, чтобы не проверять заново уже проверенное */
-    wait: () => (state !== 'wait' ? Promise.resolve() : new Promise((ok) => { waiting.push(ok); const late = () => (named ? setTimeout(late, 1000) : ok()); setTimeout(late, 8000); }))
+    wait: () => (state !== 'wait' && !gated() ? Promise.resolve() : new Promise((ok) => { waiting.push(ok); const late = () => (named || gated() ? setTimeout(late, 1000) : ok()); setTimeout(late, 8000); }))
   };
 })();
