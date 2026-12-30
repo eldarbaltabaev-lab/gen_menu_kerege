@@ -1,0 +1,83 @@
+name: Автотесты
+
+# Проверки на вымышленных данных: после каждой правки, перед слиянием и по кнопке Run workflow.
+# ИИ подставной, вместо базы — локальный эмулятор Firebase. Рабочая база и ключи не участвуют, секреты не нужны.
+# Общие файлы сайтов и помощник tests/lib.js лежат в репозитории «Главной», поэтому он скачивается рядом.
+on:
+  push:
+    branches: [main, 'claude/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    name: словарь (${{ matrix.suite }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [dict, edge, wait]
+    defaults:
+      run:
+        working-directory: gen_menu_kerege
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: gen_menu_kerege
+      - name: «Главная» рядом (та же ветка, если она есть, иначе main)
+        working-directory: .
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          U=https://github.com/${{ github.repository_owner }}/eldarbaltabaev-lab.github.io
+          git clone -q --depth 1 --branch "$BRANCH" $U 2>/dev/null || git clone -q --depth 1 $U
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/dict.test.js && node tests/journal.test.js
+      - name: Браузер
+        working-directory: .
+        run: npm install --no-save --no-audit --no-fund playwright@1 && npx playwright install --with-deps chromium
+      - run: node tests/${{ matrix.suite }}.e2e.js
+
+  cloud:
+    name: сервер (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: словарь, suites: rules sync sync2 typos names }
+          - { name: вход и журнал, suites: gate code dev rare history }
+    defaults:
+      run:
+        working-directory: gen_menu_kerege
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: gen_menu_kerege
+      - name: «Главная» рядом (та же ветка, если она есть, иначе main)
+        working-directory: .
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          U=https://github.com/${{ github.repository_owner }}/eldarbaltabaev-lab.github.io
+          git clone -q --depth 1 --branch "$BRANCH" $U 2>/dev/null || git clone -q --depth 1 $U
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Браузер и эмулятор
+        working-directory: .
+        run: npm install --no-save --no-audit --no-fund playwright@1 jsqr@1 firebase-tools@15 && npx playwright install --with-deps chromium
+      - run: node tests/cloud/run.js ${{ matrix.suites }}
+        env:
+          FIREBASE: ${{ github.workspace }}/node_modules/.bin/firebase

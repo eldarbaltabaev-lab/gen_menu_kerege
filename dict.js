@@ -211,7 +211,16 @@ ${TYPO} Сомневаешься — не присылай.
     making = { week: w.num, from: window.fmt(ds[0], '.'), to: window.fmt(ds[ds.length - 1], '.'), what: one ? 'приём пищи' : b.dataset.dl ? 'день' : 'неделя', fmt: b.id === 'weekDocx' || b.dataset.dl === 'docx' ? 'Word' : 'JPEG', n: t.all.length, miss: t.miss.length, wait: t.wait.length, file: f ? f.name.slice(0, 120) : '' };
     if (b.id === 'tlDl') saved({ detail: '' });
   }
-  function saved(e) { if (!making) return; window.journal.add('menus', Object.assign(making, { out: String(e.detail || '').slice(0, 120) })); making = null; }
+  // отметка для «Главной» (ключ suite-day-menu, читает её day.js): какие недели скачаны на этом компьютере, последние шесть
+  function markWeek(m) {
+    try {
+      const list = (JSON.parse(localStorage.getItem('suite-day-menu')) || []).filter((x) => x.from !== m.from), was = (JSON.parse(localStorage.getItem('suite-day-menu')) || []).find((x) => x.from === m.from);
+      const whole = m.what === 'неделя' ? [m.fmt] : [];
+      list.push({ from: m.from, to: m.to, week: m.week, ts: Date.now(), whole: [...new Set([...(was ? was.whole : []), ...whole])] });
+      localStorage.setItem('suite-day-menu', JSON.stringify(list.slice(-6)));
+    } catch (e) { /* память браузера закрыта: «Главная» просто не покажет отметку */ }
+  }
+  function saved(e) { if (!making) return; markWeek(making); window.journal.add('menus', Object.assign(making, { out: String(e.detail || '').slice(0, 120) })); making = null; }
   document.addEventListener('menu:saved', saved);
   /* история: файл загрузили (восстановление после обновления страницы не считается) и сеанс завершили */
   document.addEventListener('menu:loaded', () => { if (window.menuRestoring) return; const f = document.getElementById('file').files[0]; window.journal.act('file', (f ? f.name.slice(0, 120) + ', ' : '') + 'недель: ' + window.weeks.length); });

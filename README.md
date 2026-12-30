@@ -75,6 +75,22 @@ q accounts:update "{\"localId\":\"$I\",\"mfa\":{}}"
 ## Версии файлов
 Все свои `.css` и `.js` подключаются с `?v=N`. После правки поднимите N в `index.html`.
 
+## Библиотеки (v5.7)
+Лежат в `lib/`, версия — в имени файла: SheetJS 0.20.3 (Excel), JSZip 3.10.1 (архив и Word), html2canvas 1.4.1 (картинки).
+Чтобы обновить, положите новый файл рядом и поправьте адрес в `index.html`. С чужих адресов остались Firebase, переводчики и шрифты.
+
+## Отметка для «Главной» (v5.7)
+`markWeek()` в `dict.js` после скачивания записывает в память браузера `suite-day-menu`: даты недели и что скачано (Word, JPEG),
+последние шесть недель. Показывает её `day.js` «Главной».
+
+## Автотесты
+Запускаются на GitHub после каждой правки (`.github/workflows/tests.yml`), результат — на вкладке Actions. Данные вымышленные.
+Рядом с этой папкой нужна папка `eldarbaltabaev-lab.github.io`: в ней общие файлы и помощник `tests/lib.js`.
+- `node tests/dict.test.js`, `node tests/journal.test.js` — правила словаря и журнала, без браузера.
+- `node tests/dict.e2e.js`, `edge.e2e.js`, `wait.e2e.js` — словарь в браузере, ИИ подставной (`tests/ai.js`). Нужен `npm i playwright`.
+- `node tests/cloud/run.js` — вход, общий словарь, правила базы, журнал. Вместо рабочей базы локальный эмулятор Firebase.
+  Нужны Java 21 и `npm i playwright jsqr firebase-tools`. Один набор: `node tests/cloud/run.js gate`.
+
 ## Иконка
 Иконка вкладки меняется вместе со стилем: её ставит общий `/common/suite.js` (репозиторий «Главной», картинки в `common/icons`).
 `favicon.ico` и `apple-touch-icon.png` здесь запасные, стиль «Строгий»: они видны, если общий файл не загрузился.
