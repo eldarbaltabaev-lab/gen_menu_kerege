@@ -213,6 +213,9 @@ ${TYPO} Сомневаешься — не присылай.
   }
   function saved(e) { if (!making) return; window.journal.add('menus', Object.assign(making, { out: String(e.detail || '').slice(0, 120) })); making = null; }
   document.addEventListener('menu:saved', saved);
+  /* история: файл загрузили (восстановление после обновления страницы не считается) и сеанс завершили */
+  document.addEventListener('menu:loaded', () => { if (window.menuRestoring) return; const f = document.getElementById('file').files[0]; window.journal.act('file', (f ? f.name.slice(0, 120) + ', ' : '') + 'недель: ' + window.weeks.length); });
+  document.addEventListener('menu:closed', () => window.journal.act('close'));
 
   function askBefore(btn, t, sign) {
     const m = modal('dcGate', 'Перед скачиванием'), body = $('.modal-body', m), some = (a) => a.slice(0, 8).map((x) => '«' + esc(x.ru) + '»').join(', ') + (a.length > 8 ? ' и ещё ' + (a.length - 8) : '');
@@ -267,6 +270,7 @@ ${TYPO} Сомневаешься — не присылай.
   const checkMenu = async () => {
     absorb(curWeeks()); const need = gaps(curWeeks());
     if (!D.pending().length && !need.length) { refresh(); window.say('Проверять нечего: у всех блюд недели есть проверенный перевод.'); return; }
+    window.journal.act('check', 'неделя ' + (curWeeks()[0] || {}).num);
     await check('', { need });
   };
 
@@ -370,12 +374,12 @@ ${TYPO} Сомневаешься — не присылай.
     } else if (c) ({
       add: () => { const f = $('#dcAdd'); f.classList.toggle('hide'); if (!f.classList.contains('hide')) f.ru.focus(); },
       check: async () => {
-        if (D.pending().length) { await check('', { names: oldNames() }); return; }
+        if (D.pending().length) { window.journal.act('check', 'новые блюда словаря'); await check('', { names: oldNames() }); return; }
         const n = D.size();
-        if (confirm('Все переводы уже проверены. Проверить словарь заново?\n\nБлюд: ' + n + ', запросов к ИИ: ' + Math.ceil(n / 50) + '. Ошибки в переводах и опечатки в названиях ИИ исправит, а к переводам, которые проверили вы, только предложит вариант.')) await check('', { all: true });
+        if (confirm('Все переводы уже проверены. Проверить словарь заново?\n\nБлюд: ' + n + ', запросов к ИИ: ' + Math.ceil(n / 50) + '. Ошибки в переводах и опечатки в названиях ИИ исправит, а к переводам, которые проверили вы, только предложит вариант.')) { window.journal.act('check', 'весь словарь, ' + dishes(n)); await check('', { all: true }); }
       },
       junk: showJunk,
-      xls: () => excel(D.list().sort((a, b) => a.ru.localeCompare(b.ru)).map((x) => [x.ru, x.kk ? x.kk.v : '', x.en ? x.en.v : '', mark(x)[1]]), 'Словарь_меню'),
+      xls: () => { if (excel(D.list().sort((a, b) => a.ru.localeCompare(b.ru)).map((x) => [x.ru, x.kk ? x.kk.v : '', x.en ? x.en.v : '', mark(x)[1]]), 'Словарь_меню')) window.journal.act('xls', dishes(D.size())); },
       undo: () => { const n = D.undo(); window.say('Возвращено в словарь: ' + dishes(n) + '.'); },
       clear: () => { if (cloud() !== 'off' && window.dictCloud.role() !== 'dev') return; if (confirm('Удалить из словаря все переводы (' + dishes(D.size()) + ')?\n\n' + (cloud() === 'off' ? '' : 'Словарь общий: переводы исчезнут у всех, кто в нём работает.\n\n') + 'Файл меню не изменится. Вернуть словарь можно в течение 30 дней кнопкой «Вернуть удалённое».')) { const n = D.remove(D.list().map((x) => x.k)); window.say('Словарь очищен: удалено ' + dishes(n) + '.'); } }
     })[c.dataset.c]();
@@ -387,7 +391,7 @@ ${TYPO} Сомневаешься — не присылай.
     const ws = XLSX.utils.aoa_to_sheet([['Русский', 'Казахский', 'Английский', 'Отметка'], ...rows]), wb = XLSX.utils.book_new(), d = new Date(), p = (n) => String(n).padStart(2, '0');
     ws['!cols'] = [{ wch: 42 }, { wch: 42 }, { wch: 42 }, { wch: 18 }];
     XLSX.utils.book_append_sheet(wb, ws, 'Словарь');
-    XLSX.writeFile(wb, `${name}_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}.xlsx`);
+    XLSX.writeFile(wb, `${name}_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}.xlsx`); return true;
   }
 
   /* «Удалить лишнее»: сначала список с галочками, удаляется только отмеченное */

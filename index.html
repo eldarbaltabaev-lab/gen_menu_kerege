@@ -6,10 +6,10 @@
 <script src="/common/suite.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <title>Генерация Меню</title>
-<link rel="stylesheet" href="styles.css?v=5">
-<link rel="stylesheet" href="wide.css?v=5">
-<link rel="stylesheet" href="dict.css?v=5">
-<link rel="stylesheet" href="suite.css?v=5">
+<link rel="stylesheet" href="styles.css?v=6">
+<link rel="stylesheet" href="wide.css?v=6">
+<link rel="stylesheet" href="dict.css?v=6">
+<link rel="stylesheet" href="suite.css?v=6">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
@@ -113,7 +113,7 @@
       <details><summary>ИИ-перевод не работает</summary><p>Сайт сам спрашивает у Google, какие модели Gemini доступны по вашему ключу, и берёт самые свежие, поэтому устаревшие версии ему не мешают. Если на кнопке написано «Ключ ИИ общий», ключ задал разработчик, вводить свой не нужно. Если пишет «ключ не подходит», сообщите об этом разработчику, а свой ключ удалите кнопкой «🔒 Ключ сохранён» и вставьте новый с aistudio.google.com. Если пишет «перегружены или исчерпан лимит», подождите несколько минут или переведите через Google.</p></details>
       <details><summary>JPEG получается слишком высоким</summary><p>В блоке «Вид JPEG» задайте максимальную высоту. Если блюд много, картинка уменьшится целиком, и она поместится на экран.</p></details>
       <details><summary>Файл не загружается</summary><p>Подойдёт Excel-файл формата .xlsx или .xlsm в привычной структуре недельного меню. Файлы других форматов (например, .xls или .csv) сайт не принимает.</p></details>
-      <details><summary>Что уходит в интернет?</summary><p>Только названия блюд и их переводы. В Google Translate они уходят по кнопке «Google», в ИИ (Gemini) — по кнопке «ИИ», при проверке словаря и сразу после загрузки файла, если введён ключ. На сервере Firebase хранятся переводы, а также журнал для разработчика: ваше имя, какую неделю и в каком виде скачали, название файла, правки словаря, число запросов к ИИ и сбои. Сами файлы меню и галочки остаются в вашем браузере.</p></details>
+      <details><summary>Что уходит в интернет?</summary><p>Только названия блюд и их переводы. В Google Translate они уходят по кнопке «Google», в ИИ (Gemini) — по кнопке «ИИ», при проверке словаря и сразу после загрузки файла, если введён ключ. На сервере Firebase хранятся переводы, а также история для разработчика. В ней ваше имя и время, вход и выход, браузер и вид устройства, название файла, какую неделю и в каком виде скачали, правки словаря, число запросов к ИИ и сбои. Сами файлы меню и галочки остаются в вашем браузере.</p></details>
         </div>
 
         <div class="nw-sec">Есть вопросы или идеи?</div>
@@ -171,12 +171,16 @@
       <span class="hanko" aria-hidden="true"></span>
       <div>
         <h2>Что нового?</h2>
-        <p class="nw-ver">Версия 5.5 · Сначала проверка, потом словарь</p>
+        <p class="nw-ver">Версия 5.6 · История действий</p>
       </div>
       <button class="modal-close" id="closeUpdate" aria-label="Закрыть">&times;</button>
     </div>
     <div class="modal-body">
-      <div class="nw-sec">Новое в версии 5.5</div>
+      <div class="nw-sec">Новое в версии 5.6</div>
+      <div class="nw-list">
+      <article class="nw-item is-new"><span class="nw-k" aria-hidden="true">◷</span><div><h3>История действий<span class="nw-tag">Новое</span></h3><p>Разработчик видит, кто, что и во сколько сделал на сайте: входы и выходы, загруженные файлы, скачанные меню, правки словаря. Проверьте своё имя по кнопке «Вы» вверху страницы.</p></div></article>
+      </div>
+      <div class="nw-sec">Версия 5.5</div>
       <div class="nw-list">
       <article class="nw-item is-new"><span class="nw-k" aria-hidden="true">✓</span><div><h3>Сначала проверка, потом словарь<span class="nw-tag">Новое</span></h3><p>Новые блюда из файла ИИ сразу переводит и проверяет, и только потом они попадают в словарь. Если ИИ не отвечает, они ждут на вкладке «Ждут проверки», а меню можно делать.</p></div></article>
       <article class="nw-item is-new"><span class="nw-k" aria-hidden="true">Аа</span><div><h3>Опечатки в названиях<span class="nw-tag">Новое</span></h3><p>«Суп горохвый» станет «Суп гороховый», и перевод возьмётся из словаря. Сайт запомнит исправление на всех компьютерах: в следующий раз название заменится сразу.</p></div></article>
@@ -257,20 +261,20 @@
 </main>
 
 <!-- ВАЖНО: Сначала script.js, затем script-translate.js -->
-<script src="journal.js?v=5"></script>
-<script src="dict-core.js?v=5"></script>
-<script src="script.js?v=5"></script>
-<script src="translater.js?v=5"></script>
-<script src="dict.js?v=5"></script>
-<script src="dict-cloud.js?v=5"></script>
-<script src="tools.js?v=5"></script>
-<script src="ui.js?v=5"></script>
-<script src="daydl.js?v=5"></script>
-<script src="help.js?v=5"></script>
-<script src="newyear.js?v=5"></script>
-<script src="wide.js?v=5"></script>
-<script src="session.js?v=5"></script>
-<script src="gulls.js?v=5"></script>
+<script src="journal.js?v=6"></script>
+<script src="dict-core.js?v=6"></script>
+<script src="script.js?v=6"></script>
+<script src="translater.js?v=6"></script>
+<script src="dict.js?v=6"></script>
+<script src="dict-cloud.js?v=6"></script>
+<script src="tools.js?v=6"></script>
+<script src="ui.js?v=6"></script>
+<script src="daydl.js?v=6"></script>
+<script src="help.js?v=6"></script>
+<script src="newyear.js?v=6"></script>
+<script src="wide.js?v=6"></script>
+<script src="session.js?v=6"></script>
+<script src="gulls.js?v=6"></script>
 
 </body>
 </html>

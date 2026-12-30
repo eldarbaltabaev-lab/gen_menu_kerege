@@ -305,13 +305,13 @@ if(keyBtn) {
       if(cur){
         if(!confirm('Ключ уже сохранён. Удалить и ввести новый?'))return;
         safeStorage.remove('gemini_api_key');
-        updateKeyBtnState();say('Ключ удалён.');return;
+        updateKeyBtnState();say('Ключ удалён.');window.journal.act('key','свой ключ удалён');return;
       }
       const key=prompt('Вставь API-ключ Google Gemini:');
       if(key===null)return;
       if(key.trim()===''){say('Ключ не введён.',true);return;}
       safeStorage.set('gemini_api_key',key.trim());
-      updateKeyBtnState();say('Ключ сохранён.');
+      updateKeyBtnState();say('Ключ сохранён.');window.journal.act('key','введён свой ключ');
     } catch(err) {
       alert("Браузер заблокировал окно ввода (prompt). Нажмите F12 -> Консоль и вставьте: localStorage.setItem('gemini_api_key', 'ВАШ_КЛЮЧ')");
     }
