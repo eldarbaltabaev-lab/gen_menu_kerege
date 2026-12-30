@@ -36,9 +36,7 @@ html.gated #gate { display: grid; } html.gated body { overflow: hidden; } html.g
 .dc-annc.bad { border-left-color: var(--neon-3); } .dc-annc [hidden], .dc-tools [hidden] { display: none; } .dc-tools .dc-bar { margin: 0; }
 .dc-annc { display: flex; align-items: center; gap: 14px; margin: 0 0 16px; padding: 13px 16px; border: 1px solid var(--line-strong); border-left: 4px solid var(--neon); border-radius: 8px; background: var(--paper); } .dc-annc[hidden] { display: none; }
 .dc-annc div { flex: 1; min-width: 0; } .dc-annc b { display: block; font-size: 13px; color: var(--mute); } .dc-annc span { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; } .dc-annc .tl-btn { padding: 8px 14px; border-radius: 8px; }
-.dock .dc-who { border-color: var(--neon); color: var(--neon); } .dc-who b { max-width: 112px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: inherit; } .dc-who svg { flex: none; }
-/* на экране средней ширины у «Выйти» остаётся значок, чтобы шапка была в одну строку */
-@media (min-width: 1200px) and (max-width: 1420px) { #outBtn { padding-inline: 11px; } #outBtn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+.dock .dc-who { border-color: var(--neon); color: var(--neon); } .dc-who svg { flex: none; }
 .dock [hidden], .dc-modal .modal-close[hidden] { display: none !important; }
 .dc-tools { display: grid; gap: 10px; margin: 0 26px 8px; }
 .dc-chips, .dc-cmds, .dc-old, .dc-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

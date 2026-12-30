@@ -235,10 +235,10 @@ window.dictCloud = (() => {
     }
   });
 
-  /* ---------- шапка сайта: имя сотрудника и «Выйти». Разработчику имя не показываем ---------- */
+  /* ---------- шапка сайта: «Вы» (сменить имя, само имя в подсказке) и «Выйти». Разработчику «Вы» не показываем ---------- */
   const dock = document.querySelector('nav.dock'), mk = (id, html, f) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn alt'; b.id = id; b.hidden = true; b.innerHTML = html; b.onclick = f; dock.append(b); return b; };
   const icon = (d) => '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
-  const who$ = mk('whoBtn', '<b></b>' + icon('<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>'), () => askName()); who$.classList.add('dc-who');
+  const who$ = mk('whoBtn', 'Вы' + icon('<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>'), () => askName()); who$.classList.add('dc-who');
   const out$ = mk('outBtn', icon('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>') + '<span>Выйти</span>', () => { if (state !== 'lost' || confirm('Сейчас нет связи с сервером. Если выйти, общий ключ ИИ из этого браузера удалится, а войти снова получится, только когда связь появится.\n\nВсё равно выйти?')) bye(); }); out$.title = 'Выйти на этом компьютере';
 
   /* ---------- сообщение под шапкой: только когда что-то не так ---------- */
@@ -258,7 +258,7 @@ window.dictCloud = (() => {
     warn$.hidden = gated() || !(state === 'off' || state === 'err' || (state === 'lost' && long) || (state === 'on' && role === 'old')); warn$.querySelector('span').textContent = status();
     warn$.querySelector('button').hidden = state === 'on'; warn$.querySelector('button').textContent = state === 'off' ? 'Войти' : 'Повторить';
     if (gated() && enter.disabled && state === 'lost' && long) down();
-    const w = window.journal.who(); who$.hidden = role === 'dev' || !(ready || (w && (state === 'lost' || state === 'err'))); who$.querySelector('b').textContent = w ? 'Вы: ' + w : 'Как вас зовут?'; who$.title = (w ? w + '. Нажмите, чтобы сменить имя. ' : 'Ввести имя. ') + status();
+    const w = window.journal.who(); who$.hidden = role === 'dev' || !(ready || (w && (state === 'lost' || state === 'err'))); who$.title = (w ? 'Вы: ' + w + '. Нажмите, чтобы сменить имя. ' : 'Ввести имя. ') + status();
     out$.hidden = !auth || !auth.currentUser;
     window.menuDict.paint();
   }
