@@ -25,12 +25,18 @@
 .dc-junk input { width: 19px; height: 19px; margin-top: 2px; flex: none; accent-color: var(--neon); }
 .dc-junk small, .dc-tab small, #dictBody small { display: block; margin-top: 2px; color: var(--mute); font-size: 12.5px; line-height: 1.4; }
 
-.dc-cloud { margin: 0 26px 12px; } .dc-cloud .dc-bar { margin: 12px 0 0; } .dc-cloud .dc-add { margin-top: 10px; }
-.dc-cloud [hidden] { display: none; }
-.dc-err { flex: 1 0 100%; margin: 0; color: var(--warn); font-size: 14px; font-weight: 600; } .dc-err:empty { display: none; }
+/* окно входа: как в «Проверке отчётов» — закрывает сайт, верхняя строка остаётся */
+#gate { display: none; position: fixed; inset: 0; z-index: 80; place-items: center; padding: calc(var(--suite-h, 60px) + 16px) 16px 16px; overflow: auto; background: var(--s-page, var(--paper)); }
+html.gated #gate { display: grid; } html.gated body { overflow: hidden; } html.gated main { visibility: hidden; } html.gated .modal-overlay, html.gated #msg, html.gated #snow { display: none !important; }
+.gt { width: min(400px, 100%); box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 32px 30px; border: 1px solid var(--line-strong); border-top: 4px solid var(--neon); border-radius: 10px; background: var(--modal-bg); color: var(--ink); text-align: center; box-shadow: 0 18px 44px -20px rgba(0, 0, 0, .35); }
+.gt svg { width: 28px; height: 28px; margin: 0 auto 4px; padding: 12px; border-radius: 10px; background: var(--btn); color: var(--on-btn); box-sizing: content-box; }
+.gt h2 { margin: 0; font-size: 25px; } .gt p { margin: 0 0 4px; color: var(--mute); font-size: 15px; line-height: 1.5; } .gt .btn { width: 100%; min-height: 48px; margin: 0; font-size: 16px; }
+.gt input { width: 100%; box-sizing: border-box; padding: 12px 13px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--input-bg); color: var(--ink); font: inherit; font-size: 16px; } .gt input:focus { outline: none; border-color: var(--neon); box-shadow: 0 0 0 3px var(--ring); }
+.gt [hidden] { display: none; } .gt .gt-err { min-height: 1.4em; margin: 0; color: var(--warn); font-size: 14.5px; font-weight: 600; }
+.dc-annc.bad { border-left-color: var(--neon-3); } .dc-annc [hidden], .dc-tools [hidden] { display: none; } .dc-tools .dc-bar { margin: 0; }
 .dc-annc { display: flex; align-items: center; gap: 14px; margin: 0 0 16px; padding: 13px 16px; border: 1px solid var(--line-strong); border-left: 4px solid var(--neon); border-radius: 8px; background: var(--paper); } .dc-annc[hidden] { display: none; }
 .dc-annc div { flex: 1; min-width: 0; } .dc-annc b { display: block; font-size: 13px; color: var(--mute); } .dc-annc span { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; } .dc-annc .tl-btn { padding: 8px 14px; border-radius: 8px; }
-.dock .dc-who { border-color: var(--neon); color: var(--neon); } .dc-who b { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: inherit; } .dc-who svg { flex: none; }
+.dock .dc-who { border-color: var(--neon); color: var(--neon); } .dc-who svg { flex: none; }
 .dock [hidden], .dc-modal .modal-close[hidden] { display: none !important; }
 .dc-tools { display: grid; gap: 10px; margin: 0 26px 8px; }
 .dc-chips, .dc-cmds, .dc-old, .dc-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -59,7 +65,7 @@
   .ui #msg { width: calc(100vw - 24px); max-width: none; box-sizing: border-box; }
   #dictModal .modal-content { overflow: auto; } #dictModal .modal-body { flex: none; overflow: visible; }
   #dictModal .modal-header { position: sticky; top: 0; z-index: 2; background: var(--modal-bg); }
-  .dc-tools { margin: 0 18px 6px; } .dc-cloud { margin: 0 18px 12px; } .dc-cloud .dc-add input, .dc-cloud .dc-add button { flex: 1 0 100%; }
+  .dc-tools { margin: 0 18px 6px; }
   .dc-tab thead, #dictModal .dict-table thead { display: none; }
   .dc-tab tr, #dictBody tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--line); }
   .dc-tab td, #dictBody td { display: block; width: auto !important; padding: 3px 4px !important; border: 0; text-align: left !important; }

@@ -6,10 +6,10 @@
 <script src="/common/suite.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <title>Генерация Меню</title>
-<link rel="stylesheet" href="styles.css?v=3">
-<link rel="stylesheet" href="wide.css?v=3">
-<link rel="stylesheet" href="dict.css?v=3">
-<link rel="stylesheet" href="suite.css?v=3">
+<link rel="stylesheet" href="styles.css?v=4">
+<link rel="stylesheet" href="wide.css?v=4">
+<link rel="stylesheet" href="dict.css?v=4">
+<link rel="stylesheet" href="suite.css?v=4">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
@@ -17,7 +17,11 @@
 <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
 </head>
 <body>
+<!-- Окно входа (dict-cloud.js). Кто уже входил на этом компьютере, его не видит -->
+<script>try{if(!localStorage.getItem('menu_dict_login'))document.documentElement.classList.add('gated')}catch(e){document.documentElement.classList.add('gated')}</script>
 <suite-bar></suite-bar>
+<div id="gate"><form class="gt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21v-8M17 13c-2 0-3-2-3-5s1-5 3-5z"/></svg><h2>Вход в систему</h2><p>Введите почту и пароль. Вход запомнится на этом компьютере.</p>
+<input name="email" type="email" placeholder="Почта" autocomplete="username" aria-label="Почта"><input name="pass" type="password" placeholder="Пароль" autocomplete="current-password" aria-label="Пароль"><button class="btn">Войти</button><p class="gt-err" role="alert"></p><button type="button" class="btn alt gt-skip" hidden>Продолжить без сервера</button></form></div>
 <main>
   <header class="top">
     <div class="brand">
@@ -99,14 +103,15 @@
 
         <div class="nw-sec">Частые вопросы</div>
         <div class="hp-faq">
-      <details><summary>Куда делись мои переводы?</summary><p>Если вы вошли в общий словарь, он хранится на сервере: войдите на любом компьютере, и переводы появятся сами. Без входа словарь лежит только в памяти этого браузера и пропадёт, если очистить данные сайта. Копию можно сохранить: «Словарь» → «Скачать Excel».</p></details>
-      <details><summary>Как сделать словарь общим?</summary><p>Откройте «Словарь» и нажмите «Войти». Почту и пароль выдаёт владелец сайта. После входа введите своё имя, и словарь загрузится. Сменить имя можно кнопкой «Вы: …» вверху страницы. Правки сразу видны на всех компьютерах, где вошли в словарь. Если связи нет, правки сохраняются здесь и уходят сами, когда она появится. Вход запоминается на этом компьютере. Очистить общий словарь целиком может только разработчик сайта.</p></details>
+      <details><summary>Куда делись мои переводы?</summary><p>Словарь хранится на сервере: войдите на любом компьютере, и переводы появятся сами. Удалённое можно вернуть в течение 30 дней: «Словарь» → «Вернуть удалённое». Копию можно сохранить кнопкой «Скачать Excel».</p></details>
+      <details><summary>Как войти, выйти и сменить имя?</summary><p>Почту и пароль выдаёт владелец сайта. Сайт спросит их при первом открытии, потом имя, и запомнит вход на этом компьютере. Кнопки «Вы» (сменить имя) и «Выйти» вверху страницы. Правки словаря сразу видны на всех компьютерах. Очистить словарь целиком может только разработчик сайта.</p></details>
+      <details><summary>Сервер не отвечает, а меню нужно сделать</summary><p>Работайте как обычно: словарь и общий ключ ИИ сохранены в этом браузере, правки уйдут сами, когда связь появится. Если вы ещё не вошли, в окне входа появится кнопка «Продолжить без сервера»: меню и перевод Google работают, а общий ключ ИИ придёт после входа. Для ИИ и Google нужен интернет.</p></details>
       <details><summary>Почему сайт спрашивает перед скачиванием?</summary><p>У отмеченных блюд нет перевода или он не проверен. Сайт назовёт эти блюда. Можно перейти к ним, отдать их ИИ или всё равно скачать.</p></details>
       <details><summary>Блюдо не попало в файл</summary><p>Проверьте галочку слева от блюда. В файл идут только отмеченные блюда. Если в приёме пищи нет ни одной галочки, для него файл не создаётся, и сайт напишет «Нет отмеченных блюд».</p></details>
       <details><summary>ИИ-перевод не работает</summary><p>Сайт сам спрашивает у Google, какие модели Gemini доступны по вашему ключу, и берёт самые свежие, поэтому устаревшие версии ему не мешают. Если на кнопке написано «Ключ ИИ общий», ключ задал разработчик, вводить свой не нужно. Если пишет «ключ не подходит», сообщите об этом разработчику, а свой ключ удалите кнопкой «🔒 Ключ сохранён» и вставьте новый с aistudio.google.com. Если пишет «перегружены или исчерпан лимит», подождите несколько минут или переведите через Google.</p></details>
       <details><summary>JPEG получается слишком высоким</summary><p>В блоке «Вид JPEG» задайте максимальную высоту. Если блюд много, картинка уменьшится целиком, и она поместится на экран.</p></details>
       <details><summary>Файл не загружается</summary><p>Подойдёт Excel-файл формата .xlsx или .xlsm в привычной структуре недельного меню. Файлы других форматов (например, .xls или .csv) сайт не принимает.</p></details>
-      <details><summary>Что уходит в интернет?</summary><p>Только названия блюд и их переводы. В Google Translate они уходят по кнопке «Google», в ИИ (Gemini) — по кнопке «ИИ», при проверке словаря и сразу после загрузки файла, если введён ключ. Если вы вошли в общий словарь, на сервере Firebase хранятся переводы, а также журнал для разработчика: ваше имя, какую неделю и в каком виде скачали, название файла, правки словаря, число запросов к ИИ и сбои. Сами файлы меню и галочки остаются в вашем браузере.</p></details>
+      <details><summary>Что уходит в интернет?</summary><p>Только названия блюд и их переводы. В Google Translate они уходят по кнопке «Google», в ИИ (Gemini) — по кнопке «ИИ», при проверке словаря и сразу после загрузки файла, если введён ключ. На сервере Firebase хранятся переводы, а также журнал для разработчика: ваше имя, какую неделю и в каком виде скачали, название файла, правки словаря, число запросов к ИИ и сбои. Сами файлы меню и галочки остаются в вашем браузере.</p></details>
         </div>
 
         <div class="nw-sec">Есть вопросы или идеи?</div>
@@ -164,15 +169,21 @@
       <span class="hanko" aria-hidden="true"></span>
       <div>
         <h2>Что нового?</h2>
-        <p class="nw-ver">Версия 5.3 · Общий словарь с проверкой ИИ</p>
+        <p class="nw-ver">Версия 5.4 · Вход при открытии сайта</p>
       </div>
       <button class="modal-close" id="closeUpdate" aria-label="Закрыть">&times;</button>
     </div>
     <div class="modal-body">
-      <div class="nw-sec">Новое в версии 5.3</div>
+      <div class="nw-sec">Новое в версии 5.4</div>
+      <div class="nw-list">
+      <article class="nw-item is-new"><span class="nw-k" aria-hidden="true">→</span><div><h3>Вход при открытии сайта<span class="nw-tag">Новое</span></h3><p>Почту и пароль сайт спрашивает сразу, а не в окне словаря, и запоминает на этом компьютере. Кнопка «Выйти» вверху страницы.</p></div></article>
+      <article class="nw-item is-new"><span class="nw-k" aria-hidden="true">✦</span><div><h3>Видно, что ИИ работает<span class="nw-tag">Исправлено</span></h3><p>После «Проверить словарь» сразу видно, сколько блюд готово и сколько прошло времени. Раньше кнопка молчала, пока ИИ не ответит.</p></div></article>
+      <article class="nw-item is-new"><span class="nw-k" aria-hidden="true">⇅</span><div><h3>Работа без сервера<span class="nw-tag">Новое</span></h3><p>Общий ключ ИИ сохраняется в браузере. Если сервер не отвечает, переводы и меню всё равно можно сделать, а правки словаря уйдут позже.</p></div></article>
+      </div>
+      <div class="nw-sec">Версия 5.3</div>
       <div class="nw-list">
       <article class="nw-item is-new"><span class="nw-k" aria-hidden="true">✓</span><div><h3>Словарь заполняется сам<span class="nw-tag">Новое</span></h3><p>Загрузили меню — готовые переводы сразу в словаре. ИИ проверяет их смысл, исправляет ошибки и ставит верный перевод в карточки. Словарь начат заново, прежний можно скачать в Excel.</p></div></article>
-      <article class="nw-item is-new"><span class="nw-k" aria-hidden="true">⇄</span><div><h3>Один словарь на всех компьютерах<span class="nw-tag">Новое</span></h3><p>«Словарь» → «Войти». После входа переводы хранятся на сервере, а правки сразу видны на других компьютерах. Без входа сайт работает как раньше.</p></div></article>
+      <article class="nw-item is-new"><span class="nw-k" aria-hidden="true">⇄</span><div><h3>Один словарь на всех компьютерах<span class="nw-tag">Новое</span></h3><p>Переводы хранятся на сервере, а правки сразу видны на других компьютерах.</p></div></article>
       <article class="nw-item is-new"><span class="nw-k" aria-hidden="true">◆</span><div><h3>Общий ключ ИИ и объявления<span class="nw-tag">Новое</span></h3><p>После входа ключ ИИ вводить не нужно: его один раз задаёт разработчик. Его объявления появляются вверху сайта. После входа сайт спросит имя: разработчик видит, кто скачал меню и что изменил в словаре.</p></div></article>
       <article class="nw-item is-new"><span class="nw-k" aria-hidden="true">↺</span><div><h3>Видно всё, что изменилось<span class="nw-tag">Новое</span></h3><p>Кнопка «Что изменилось» показывает, что было, что стало и почему. Прежний перевод можно вернуть. Перевод, который проверили вы, ИИ не трогает.</p></div></article>
       <article class="nw-item is-new"><span class="nw-k" aria-hidden="true">!</span><div><h3>Вопрос перед скачиванием<span class="nw-tag">Новое</span></h3><p>Если у отмеченных блюд нет перевода или он не проверен, сайт назовёт их до скачивания.</p></div></article>
@@ -238,20 +249,20 @@
 </main>
 
 <!-- ВАЖНО: Сначала script.js, затем script-translate.js -->
-<script src="journal.js?v=3"></script>
-<script src="dict-core.js?v=3"></script>
-<script src="script.js?v=3"></script>
-<script src="translater.js?v=3"></script>
-<script src="dict.js?v=3"></script>
-<script src="dict-cloud.js?v=3"></script>
-<script src="tools.js?v=3"></script>
-<script src="ui.js?v=3"></script>
-<script src="daydl.js?v=3"></script>
-<script src="help.js?v=3"></script>
-<script src="newyear.js?v=3"></script>
-<script src="wide.js?v=3"></script>
-<script src="session.js?v=3"></script>
-<script src="gulls.js?v=3"></script>
+<script src="journal.js?v=4"></script>
+<script src="dict-core.js?v=4"></script>
+<script src="script.js?v=4"></script>
+<script src="translater.js?v=4"></script>
+<script src="dict.js?v=4"></script>
+<script src="dict-cloud.js?v=4"></script>
+<script src="tools.js?v=4"></script>
+<script src="ui.js?v=4"></script>
+<script src="daydl.js?v=4"></script>
+<script src="help.js?v=4"></script>
+<script src="newyear.js?v=4"></script>
+<script src="wide.js?v=4"></script>
+<script src="session.js?v=4"></script>
+<script src="gulls.js?v=4"></script>
 
 </body>
 </html>

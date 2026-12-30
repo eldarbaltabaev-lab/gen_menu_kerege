@@ -17,7 +17,9 @@ window.menuDict = (() => {
   const num = (n, a, b, c) => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? b : c);
   const dishes = (n) => num(n, 'блюдо', 'блюда', 'блюд'), hasKey = () => !!window.aiKey();
   const cloud = () => (window.dictCloud ? window.dictCloud.state() : 'off');        // общий словарь: dict-cloud.js
-  let busy = '', trouble = '';                    // что сейчас делает ИИ и чем кончилась последняя неудача
+  let busy = null, trouble = '';                  // busy — идёт проверка ИИ: {a — готово, b — всего, from — начало, s — заметка}; trouble — чем кончилась последняя неудача
+  /* Ответа ИИ ждём до минуты и дольше: показываем, что работа идёт и сколько прошло */
+  const running = () => { const sec = Math.round((Date.now() - busy.from) / 1000); return `ИИ проверяет переводы: ${busy.a} из ${busy.b}` + (sec > 2 ? `, прошло ${sec} с` : '') + (busy.s ? `. ${busy.s[0].toUpperCase() + busy.s.slice(1)}` : ''); };
 
   /* ---------- обход меню ---------- */
   function* cells(weeks) {
@@ -74,14 +76,14 @@ window.menuDict = (() => {
     if (!asked.length) { paint(); return true; }
     if (!hasKey()) { trouble = 'ключ ИИ не введён'; paint(); window.say(lead + 'Смысл не проверен: ключ ИИ не введён.', true); return false; }
     const sum = { ok: 0, fixed: [], hints: 0, left: 0 };
-    let ready = 0; busy = 'ИИ проверяет переводы: 0 из ' + asked.length; paint();
+    let ready = 0; busy = { a: 0, b: asked.length, from: Date.now(), s: '' }; paint(); const tick = setInterval(tickRun, 1000);
     try {
       await window.aiBatches(asked, askText, (part, reply) => {
-        const r = D.answer(part, reply); sum.ok += r.ok; sum.fixed.push(...r.fixed); sum.hints += r.hints; sum.left += r.left; ready += part.length;
-      }, (a, b) => { busy = 'ИИ проверяет переводы: ' + a + ' из ' + b; paint(); });
+        const r = D.answer(part, reply); sum.ok += r.ok; sum.fixed.push(...r.fixed); sum.hints += r.hints; sum.left += r.left; ready += part.length; busy.a = ready; busy.s = '';
+      }, (a, b, s) => { Object.assign(busy, { a, s: s || '' }); tickRun(); });
       if (sum.left) trouble = 'ИИ не ответил по части переводов';
     } catch (e) { console.error(e); trouble = e.message; window.journal.fail('ИИ', e.message); }
-    busy = ''; refresh();
+    clearInterval(tick); busy = null; refresh(); paint();
     const parts = ['ИИ проверил ' + dishes(ready) + (ready < asked.length ? ' из ' + asked.length : '') + '.'];
     if (sum.fixed.length) parts.push('Исправлено переводов: ' + sum.fixed.length + ', смотрите «Что изменилось».');
     else if (ready) parts.push('Ошибок не нашёл.');
@@ -193,16 +195,26 @@ window.menuDict = (() => {
   /* ---------- панель под выбором недели ---------- */
   const bar = document.createElement('div'); bar.id = 'dictBar'; bar.className = 'dc-bar'; bar.setAttribute('role', 'status');
   const at = document.getElementById('weekSel'); if (at) at.after(bar);
+  /* окно словаря: кнопка и строка хода проверки. Обновляются сразу, а не вместе с таблицей */
+  function paintRun() {
+    const b = $('[data-c="check"]', tools), line = $('#dcRun', tools), text = busy ? running() + '…' : trouble ? 'Проверка не закончена: ' + trouble : '';
+    b.disabled = !!busy || !D.size(); b.textContent = busy ? 'ИИ проверяет…' : 'Проверить словарь';
+    line.hidden = !text; line.className = 'dc-bar ' + (busy ? 'busy' : 'warn'); line.lastChild.textContent = text;
+  }
+  const tickRun = () => { if (!busy) return; paintRun(); const t = $('.dc-text', bar); if (t && bar.classList.contains('busy')) t.textContent = running() + '…'; };
+  let drawn = '';
   function paint() {
-    if (!window.weeks.length) { bar.innerHTML = ''; return; }
+    paintRun();
+    if (!window.weeks.length) { bar.innerHTML = drawn = ''; return; }
     const t = tally(cells(curWeeks())), ch = changes().length, bad = t.miss.length || t.wait.length;
     const left = [t.miss.length && 'без перевода ' + t.miss.length, t.wait.length && 'не проверено ' + t.wait.length].filter(Boolean).join(', ');
-    const text = busy ? busy + '…' : bad ? `На этой неделе ${dishes(t.all.length)}: ${left}.` + (trouble ? ' Проверка не закончена: ' + trouble : '') : `Все переводы недели проверены (${dishes(t.all.length)}).`;
+    const text = busy ? running() + '…' : bad ? `На этой неделе ${dishes(t.all.length)}: ${left}.` + (trouble ? ' Проверка не закончена: ' + trouble : '') : `Все переводы недели проверены (${dishes(t.all.length)}).`;
     bar.className = 'dc-bar' + (busy ? ' busy' : bad ? ' warn' : ' good');
-    bar.innerHTML = `<i class="dc-dot"></i><span class="dc-text">${esc(text)}</span>` +
+    const html = `<i class="dc-dot"></i><span class="dc-text">${esc(text)}</span>` +
       (ch ? `<button type="button" class="tl-btn dc-hot" data-b="diff">Что изменилось: ${ch}</button>` : '') +
       (!busy && bad ? (hasKey() ? `<button type="button" class="tl-btn" data-b="${t.wait.length ? 'check">Проверить' : 'tr">Перевести'} ИИ</button>` : '<button type="button" class="tl-btn" data-b="key">Настроить ИИ</button>') : '') +
-      `<button type="button" class="tl-btn" data-b="dict">${{ on: 'Общий словарь', off: 'Словарь: войти', wait: 'Словарь: соединяюсь' }[cloud()] || 'Словарь: нет связи'}</button>`;
+      `<button type="button" class="tl-btn" data-b="dict">Словарь</button>`;
+    if (html !== drawn) bar.innerHTML = drawn = html;                              // ничего не поменялось — кнопки не трогаем, иначе нажатие может пропасть
   }
   bar.addEventListener('click', (e) => {
     const b = e.target.closest('[data-b]'); if (!b) return;
@@ -221,7 +233,7 @@ window.menuDict = (() => {
   const tools = document.createElement('div'); tools.className = 'dc-tools';
   tools.innerHTML = '<div class="dc-chips" id="dcChips"></div><div class="dc-cmds">' +
     [['add', '＋ Добавить блюдо'], ['check', 'Проверить словарь'], ['junk', 'Удалить лишнее'], ['xls', 'Скачать Excel'], ['undo', ''], ['clear', 'Очистить словарь']].map(([k, n]) => `<button type="button" class="tl-btn" data-c="${k}">${n}</button>`).join('') +
-    '</div><form class="dc-add hide" id="dcAdd"><input name="ru" placeholder="Русский" autocomplete="off"><input name="kk" placeholder="Казахский" autocomplete="off"><input name="en" placeholder="Английский" autocomplete="off"><button class="tl-btn dc-hot">Добавить</button></form><div class="dc-old" id="dcOld"></div>';
+    '</div><div class="dc-bar" id="dcRun" role="status" hidden><i class="dc-dot"></i><span class="dc-text"></span></div><form class="dc-add hide" id="dcAdd"><input name="ru" placeholder="Русский" autocomplete="off"><input name="kk" placeholder="Казахский" autocomplete="off"><input name="en" placeholder="Английский" autocomplete="off"><button class="tl-btn dc-hot">Добавить</button></form><div class="dc-old" id="dcOld"></div>';
   win.querySelector('.dict-search-wrapper').after(tools);
   win.querySelector('thead tr').innerHTML = '<th>Русский</th><th>Казахский</th><th>Английский</th><th>Отметка</th><th></th>';
 
@@ -249,7 +261,7 @@ window.menuDict = (() => {
     const u = D.trash(), b = $('[data-c="undo"]', tools); b.hidden = !u; b.textContent = 'Вернуть удалённое (' + u + ')';
     mayClear();
     $('[data-c="clear"]', tools).disabled = $('[data-c="xls"]', tools).disabled = !D.size();
-    $('[data-c="check"]', tools).disabled = !!busy || !D.size(); $('[data-c="check"]', tools).textContent = busy ? 'ИИ проверяет…' : 'Проверить словарь';
+    paintRun();
   }
   function render() {
     const is = D.issues(); chips(is);
@@ -262,7 +274,7 @@ window.menuDict = (() => {
       };
       return `<tr data-k="${esc(e.k)}"><td class="dc-ru" data-t="Русский">${esc(e.ru)}</td>${c('kk')}${c('en')}<td class="dc-st"><span class="dc-mark ${cls}">${text}</span></td><td class="dc-do"><button type="button" class="dict-del" data-ok title="Отметить: перевод верный" aria-label="Отметить «${esc(e.ru)}» как проверенное">✓</button><button type="button" class="dict-del" data-del title="Удалить из словаря" aria-label="Удалить «${esc(e.ru)}» из словаря">🗑</button></td></tr>`;
     }).join('') + (list.length > limit ? `<tr><td colspan="5" class="dc-more"><button type="button" class="tl-btn" data-more>Показать ещё ${Math.min(200, list.length - limit)} из ${list.length - limit}</button></td></tr>` : '') ||
-      `<tr><td colspan="5" class="dc-more">${find.value.trim() ? 'По этому запросу ничего не найдено.' : 'Словарь пуст. Он заполнится сам, когда вы загрузите меню.'}</td></tr>`;
+      `<tr><td colspan="5" class="dc-more">${find.value.trim() ? 'По этому запросу ничего не найдено.' : window.weeks.length ? 'Словарь пуст. <button type="button" class="tl-btn dc-hot" data-fill>Заполнить из открытого меню</button>' : 'Словарь пуст. Он заполнится сам, когда вы загрузите меню.'}</td></tr>`;
     const old = oldDict(), o = Object.keys(old).length;
     $('#dcOld').innerHTML = o ? `<span>Прежний словарь (${dishes(o)}) больше не используется.</span><button type="button" class="tl-btn" data-old="xls">Скачать копию</button><button type="button" class="tl-btn" data-old="del">Удалить его</button>` : '';
   }
@@ -279,6 +291,7 @@ window.menuDict = (() => {
   tbody.addEventListener('click', (e) => {
     const b = e.target.closest('button'), tr = e.target.closest('tr'); if (!b || !tr) return;
     if ('more' in b.dataset) { limit += 200; render(); return; }
+    if ('fill' in b.dataset) { take(); return; }
     const k = tr.dataset.k, ru = ruOf(k); if (!ru) return;
     if ('del' in b.dataset) { D.remove([k]); window.say('«' + ru + '» удалено из словаря. Вернуть можно кнопкой «Вернуть удалённое».'); }
     else if ('ok' in b.dataset) { D.approve(k); window.say('«' + ru + '»: отмечено, что перевод верный.'); }

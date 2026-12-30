@@ -134,7 +134,7 @@ function dayLimit(e) {
 async function geminiModels(apiKey) {
   if (geminiModelsCache) return geminiModelsCache;
   try {
-    const res = await fetch(`${GEMINI_API}/models?pageSize=200`, { headers: { 'x-goog-api-key': apiKey } });
+    const res = await fetch(`${GEMINI_API}/models?pageSize=200`, { headers: { 'x-goog-api-key': apiKey }, signal: AbortSignal.timeout(20000) });
     if (!res.ok) {
       const e = await geminiError(res);
       const kp = keyProblem(e);
@@ -171,7 +171,7 @@ async function geminiModels(apiKey) {
 }
 
 /* Один запрос к ИИ. Возвращает разобранный JSON-ответ. */
-async function aiAsk(prompt) {
+async function aiAsk(prompt, note) {
   const apiKey = aiKey();
   if (!apiKey) throw Object.assign(new Error('сначала нажмите «Настроить ИИ» и вставьте ключ.'), { fatal: true });
 
@@ -179,6 +179,7 @@ async function aiAsk(prompt) {
   const fails = [];
 
   for (const model of models) {
+    if (fails.length && note) note(`модель не ответила, пробую другую (${fails.length + 1} из ${models.length})`);
     console.log(`[ИИ] Пробую модель: ${model}...`);
     try {
       const res = await fetch(`${GEMINI_API}/models/${model}:generateContent`, {
@@ -217,6 +218,7 @@ async function aiAsk(prompt) {
 
       const out = JSON.parse(m[0]);
       console.log(`[ИИ] Ответила модель: ${model}`);
+      if (geminiModelsCache) geminiModelsCache = [model, ...geminiModelsCache.filter(x => x !== model)];   // следующую часть отдаём сразу ей, а не ждём снова тех, кто не ответил
       return out;
     } catch (err) {
       if (err.fatal) throw err;
@@ -226,12 +228,13 @@ async function aiAsk(prompt) {
   }
   geminiModelsCache = null;   // в следующий раз спросим список заново
   console.warn('[ИИ] Все модели отказали:\n' + fails.join('\n'));
+  if (fails.length && fails.every(f => /Failed to fetch|NetworkError|Load failed/i.test(f))) throw new Error('нет связи с Google, проверьте интернет.');
   const busy = fails.some(f => /HTTP (429|503)/.test(f));
   throw Object.assign(new Error((busy ? 'модели ИИ перегружены или исчерпан лимит, попробуйте позже. '
     : 'ни одна модель ИИ не ответила. ') + 'Подробности: ' + (fails[fails.length - 1] || 'нет ответа')), { busy });
 }
 /* Длинный список уходит частями по 50. Каждая часть сохраняется сразу: если лимит кончится, готовое останется.
-   Ответ не разобрался — часть делится пополам. ask(часть) — текст запроса, done(часть, ответ), step(готово, всего) */
+   Ответ не разобрался — часть делится пополам. ask(часть) — текст запроса, done(часть, ответ), step(готово, всего, заметка) */
 async function aiBatches(items, ask, done, step) {
   const queue = [], wait = ms => new Promise(r => setTimeout(r, ms));
   for (let i = 0; i < items.length; i += 50) queue.push(items.slice(i, i + 50));
@@ -240,7 +243,7 @@ async function aiBatches(items, ask, done, step) {
     const part = queue.shift();
     if (step) step(ready, items.length);
     let reply;
-    try { reply = await aiAsk(ask(part)); }
+    try { reply = await aiAsk(ask(part), s => step && step(ready, items.length, s)); }
     catch (e) {
       if (e.fatal || e.busy || part.length <= 15) throw e;
       const half = Math.ceil(part.length / 2);
@@ -273,7 +276,7 @@ ${AI_RULES}
         part.forEach(x=>x.need.forEach(lang=>{const r=by.get(x.n);rows.push({ru:x.ru,lang,v:r&&typeof r[lang]==='string'?r[lang]:''});}));
         done+=applyTranslations(rows,'ai');
       },
-      (a,b)=>say(`ИИ переводит: ${a} из ${b}…`));
+      (a,b,s)=>say(`ИИ переводит: ${a} из ${b}…`+(s?' '+s[0].toUpperCase()+s.slice(1)+'.':'')));
     return done;
   });
 });

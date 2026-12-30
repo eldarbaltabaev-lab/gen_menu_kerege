@@ -152,7 +152,7 @@ window.devPanel = (() => {
     else if (s.a === 'copy') act(async () => { const d = new Date(); await api().saveCopy(api().today() + '_' + p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds())); await load(); }, 'Копия словаря сделана.');
     else if (s.a === 'nofails') { if (confirm('Удалить из журнала все сбои? Вернуть их будет нельзя.')) act(async () => { const { S, db } = api(), all = await S.getDocs(S.collection(db, 'fails')); await wipe(all.docs.map((d) => ['fails', d.id])); await load(); }, 'Список сбоев очищен.'); }
     else if (s.a === 'nonote') act(() => save('note', { text: '' }), 'Объявление убрано.');
-    else if (s.a === 'nokey') { if (confirm('Убрать общий ключ ИИ? На других компьютерах ИИ перестанет работать, пока вы не зададите новый.')) act(() => save('ai', { key: '', limit: Number((api().shared.ai || {}).limit) || 0 }), 'Общий ключ убран.'); }
+    else if (s.a === 'nokey') { if (confirm('Убрать общий ключ ИИ? На других компьютерах ИИ перестанет работать, пока вы не зададите новый. Где сейчас нет связи с сервером, ключ исчезнет, когда она появится.')) act(() => save('ai', { key: '', limit: Number((api().shared.ai || {}).limit) || 0 }), 'Общий ключ убран.'); }
   }
   function submit(e) {
     e.preventDefault(); const f = e.target;
@@ -173,7 +173,7 @@ window.devPanel = (() => {
 
   /* кнопка в шапке сайта, видна только разработчику */
   const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn alt'; btn.id = 'devBtn'; btn.textContent = 'Разработчик'; btn.onclick = () => window.dictCloud.panel();
-  document.querySelector('nav.dock').append(btn);
+  document.getElementById('outBtn').before(btn);
   const gate = () => { const ok = window.dictCloud.role() === 'dev'; btn.hidden = !ok; if (!ok) { data = null; const m = document.getElementById('devPanel'); if (m) { M.shut(m); if (box) box.innerHTML = ''; } } };
   document.addEventListener('menu:role', gate); gate();
   return { open };
