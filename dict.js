@@ -116,12 +116,12 @@ window.menuDict = (() => {
       m = document.createElement('div'); m.id = id; m.className = 'modal-overlay hide dc-modal';
       m.innerHTML = `<div class="modal-content" role="dialog" aria-modal="true" aria-label="${esc(title)}"${wide ? '' : ' style="max-width:620px"'}><div class="modal-header"><h2>${esc(title)}</h2><button type="button" class="modal-close" aria-label="Закрыть">&times;</button></div><div class="modal-body"></div></div>`;
       document.body.append(m);
-      m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('.modal-close')) shut(m); });
+      m.addEventListener('click', (e) => { if (!m.dataset.must && (e.target === m || e.target.closest('.modal-close'))) shut(m); });
     }
     return m;
   }
   const shut = (m) => m.classList.add('hide');
-  window.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; const m = $$('.dc-modal:not(.hide)').pop(); if (m) { e.stopImmediatePropagation(); shut(m); } }, true);      // Esc закрывает только верхнее окно
+  window.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; const m = $$('.dc-modal:not(.hide)').pop(); if (m) { e.stopImmediatePropagation(); if (!m.dataset.must) shut(m); } }, true);      // Esc закрывает только верхнее окно
 
   function showChanges() {
     const m = modal('dcChanges', 'Что изменилось в переводах', true), body = $('.modal-body', m), list = changes();

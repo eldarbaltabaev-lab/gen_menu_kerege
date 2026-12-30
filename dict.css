@@ -26,12 +26,11 @@
 .dc-junk small, .dc-tab small, #dictBody small { display: block; margin-top: 2px; color: var(--mute); font-size: 12.5px; line-height: 1.4; }
 
 .dc-cloud { margin: 0 26px 12px; } .dc-cloud .dc-bar { margin: 12px 0 0; } .dc-cloud .dc-add { margin-top: 10px; }
-.dc-cloud .dc-add .dc-note { flex: 1 0 100%; margin: 0; font-size: 13px; }
 .dc-cloud [hidden] { display: none; }
 .dc-err { flex: 1 0 100%; margin: 0; color: var(--warn); font-size: 14px; font-weight: 600; } .dc-err:empty { display: none; }
 .dc-annc { display: flex; align-items: center; gap: 14px; margin: 0 0 16px; padding: 13px 16px; border: 1px solid var(--line-strong); border-left: 4px solid var(--neon); border-radius: 8px; background: var(--paper); } .dc-annc[hidden] { display: none; }
 .dc-annc div { flex: 1; min-width: 0; } .dc-annc b { display: block; font-size: 13px; color: var(--mute); } .dc-annc span { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; } .dc-annc .tl-btn { padding: 8px 14px; border-radius: 8px; }
-.dock [hidden] { display: none !important; }
+.dock [hidden], .dc-modal .modal-close[hidden] { display: none !important; }
 .dc-tools { display: grid; gap: 10px; margin: 0 26px 8px; }
 .dc-chips, .dc-cmds, .dc-old, .dc-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .dc-chips .tl-chip { padding: 6px 12px; }
