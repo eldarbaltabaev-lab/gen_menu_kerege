@@ -20,12 +20,12 @@ window.dictCloud = (() => {
   'use strict';
   /* Эти значения не секретные: они только называют проект. Закрывают словарь вход и правила Firestore. */
   const CFG = { apiKey: 'AIzaSyCAPh4WTxKFKlDRUdSJsaX61oLtbPscoTo', authDomain: 'gen-menu.firebaseapp.com', projectId: 'gen-menu', storageBucket: 'gen-menu.firebasestorage.app', messagingSenderId: '674207060509', appId: '1:674207060509:web:00f6a7662fa394ebadecf4' };
-  const SDK = (n) => 'https://www.gstatic.com/firebasejs/13.5.1/firebase-' + n + '.js', COL = 'dict', BASE = 'menu_dict_base', ON = 'menu_dict_login';
+  const SDK = (n) => 'https://www.gstatic.com/firebasejs/13.5.1/firebase-' + n + '.js', COL = 'dict', BASE = 'menu_dict_base', ON = 'menu_dict_login', TYPOS = '~names';
   const D = window.DICT, C = window.DictCore, get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, put = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { /* память браузера заполнена */ } };
 
   const DAYCOPY = 'menu_dict_copy', SEEN = 'menu_note_seen', ASK = 'menu_who_ask', AIK = 'menu_ai_shared', ISSUER = 'Gen-Menu';      // ASK — вошли заново, имя ещё не подтвердили; AIK — общий ключ ИИ на случай, если сервер не ответит; ISSUER — имя сайта в приложении с кодами
   let role = 'user', shared = {}, stopSet = null, turn = 0, ready = false;      // role: dev — разработчик, user — сотрудник, old — правила на сервере старые
-  let A, S, auth, db, loading = null, stop = null, cloud = null, first = true, byHand = false, stuck = false, own = false, refuse = '', free = false, timer = 0, waiting = [];
+  let A, S, auth, db, loading = null, stop = null, cloud = null, first = true, byHand = false, stuck = false, own = false, typos = {}, noTypos = false, refuse = '', free = false, timer = 0, waiting = [];
   /* free — работаем без входа, потому что сервер не отвечает */
   let state = 'off', note = '';                 // off — не вошли, wait — соединяюсь, on — общий, lost — нет связи, err — ошибка
   const fly = new Set();                        // блюда, которые сейчас отправляются
@@ -45,7 +45,7 @@ window.dictCloud = (() => {
       A.onAuthStateChanged(auth, (u) => { if (u) { free = false; put(ON, '1'); listen(); } else nobody(); });
     })().catch((e) => { loading = null; throw e; });
   }
-  const cut = () => { turn++; nameOver(); if (stop) stop(); if (stopSet) stopSet(); stop = stopSet = null; cloud = null; ready = false; first = true; stuck = false; fly.clear(); window.journal.connect(null); };
+  const cut = () => { turn++; nameOver(); if (stop) stop(); if (stopSet) stopSet(); stop = stopSet = null; cloud = null; ready = false; first = true; stuck = noTypos = false; typos = {}; fly.clear(); window.journal.connect(null); };
   const leave = () => { cut(); role = 'user'; takeSet({}); set('off'); };
   /* Выйти самому: ключ ИИ из браузера убираем. text — причина для окна входа */
   const bye = (text = '') => { refuse = text; put(ON, null); put(AIK, null); return A.signOut(auth); };
@@ -92,7 +92,7 @@ window.dictCloud = (() => {
     meetUser(my);
     stop = S.onSnapshot(S.collection(db, COL), { includeMetadataChanges: true }, (snap) => {
       if (snap.metadata.fromCache) { if (!ready) cloud = null; if (!stuck) set('lost'); return; }      // ответ не от сервера: по нему ничего не меняем
-      cloud = {}; snap.forEach((d) => { const e = C.tidy(d.id, d.data()); if (e) cloud[d.id] = e; });
+      cloud = {}; typos = {}; snap.forEach((d) => { if (d.id === TYPOS) { typos = d.data(); return; } const e = C.tidy(d.id, d.data()); if (e) cloud[d.id] = e; });
       if (!ready && state === 'lost') set('wait');                                 // сервер ответил, ждём права или имя
       go();
     }, (e) => {
@@ -119,7 +119,7 @@ window.dictCloud = (() => {
   function step() {
     clearTimeout(timer); timer = 0;
     if (state !== 'on' || !cloud || stuck) return;
-    own = true; let r = D.meet(cloud, base(), fly);
+    own = true; let more = meetTypos(), r = D.meet(cloud, base(), fly);
     if (first) {
       /* пока вы не были в сети, здесь удалили много блюд: молча убирать их у всех нельзя */
       const del = Object.keys(r.push).filter((k) => r.push[k] === null);
@@ -129,14 +129,20 @@ window.dictCloud = (() => {
     }
     own = false; keep(r.base); tell(r); first = false;
     const keys = Object.keys(r.push);
-    for (let i = 0; i < keys.length; i += 100) send(keys.slice(i, i + 100), r);
+    for (let i = 0; i < keys.length; i += 100) { send(keys.slice(i, i + 100), r, more); more = null; }
+    if (more) sendTypos(more);                                                     // в словаре менять нечего: только опечатки
+  }
+  /* опечатки в русских названиях: один документ рядом со словарём, те же права. Старые версии сайта его не замечают */
+  function meetTypos() { const r = D.meetNames(typos); return (r.n || r.done) && !noTypos ? Object.assign({ m: r.m }, r.done ? { done: r.done } : {}) : null; }
+  function sendTypos(x) {
+    S.setDoc(S.doc(db, COL, TYPOS), x, { merge: true }).catch((e) => { noTypos = true; console.warn('опечатки:', e); window.journal.fail('общий словарь', 'опечатки: ' + (e.code || e.message)); });
   }
   /* запись в журнал правок: что было на сервере и что стало */
   function edits(keys, r) {
     const items = []; let ok = 0;
     keys.forEach((k) => {
       const e = r.push[k], x = cloud[k] || {};
-      if (!e) { if (x.ru) items.push({ ru: x.ru, del: true, kk: x.kk || null, en: x.en || null }); return; }
+      if (!e) { if (x.ru) items.push(Object.assign({ ru: x.ru, del: true, kk: x.kk || null, en: x.en || null }, D.right(x.ru) !== x.ru ? { to: D.right(x.ru) } : {})); return; }
       D.LANGS.forEach((l) => {
         if (!(l in e)) return; const a = x[l] || {}, b = e[l] || {};
         if ((a.v || '') !== (b.v || '')) items.push(Object.assign({ ru: e.ru, l, was: a.v || b.was || '', now: b.v || '', s: b.s || '', o: b.o || '' }, b.was && b.why ? { why: b.why } : {}));
@@ -145,8 +151,9 @@ window.dictCloud = (() => {
     });
     return items.length || ok ? Object.assign({ at: Date.now(), n: items.length, ok, items: JSON.parse(JSON.stringify(items)) }, sign()) : null;
   }
-  async function send(keys, r) {
+  async function send(keys, r, more) {
     const batch = S.writeBatch(db), note = edits(keys, r);
+    if (more) batch.set(S.doc(db, COL, TYPOS), more, { merge: true });               // вместе с переименованным блюдом: на другом компьютере всё сменится разом
     if (note) batch.set(S.doc(S.collection(db, 'edits')), note);                   // вместе со словарём: либо запишется всё, либо ничего
     keys.forEach((k) => {
       fly.add(k); const ref = S.doc(db, COL, k), e = r.push[k];
@@ -166,7 +173,7 @@ window.dictCloud = (() => {
     } catch (e) {
       if (!auth.currentUser) return;
       if (e.code === 'permission-denied' && keys.length > 10 && !stuck) {           // у правил есть предел на один запрос: делим пачку и повторяем
-        const h = Math.ceil(keys.length / 2); send(keys.slice(0, h), r); send(keys.slice(h), r); return;
+        const h = Math.ceil(keys.length / 2); send(keys.slice(0, h), r, more); send(keys.slice(h), r); return;
       }
       keys.forEach((k) => fly.delete(k)); fail(e);
     }

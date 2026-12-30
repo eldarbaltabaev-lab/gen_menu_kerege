@@ -150,16 +150,17 @@ if echo "$A" | grep -q totpProviderConfig && echo "$B" | grep -q '"localId"'; th
       items.sort((x, y) => rank(x) - rank(y));
       const row = ({ it, j }) => {
         const src = it.why ? 'исправил ИИ: ' + it.why : it.now ? (it.s === 'h' ? 'вручную' : FROM[it.o] || '') : '';
-        const can = it.del ? !D.has(it.ru) : now(it) !== it.was;
-        return `<li><span><b>${esc(it.ru)}</b> ` + (it.del ? 'удалено' : `<small>${NAME[it.l] || ''}</small> ` + (it.was ? '<s>' + esc(it.was) + '</s> → ' : '') + (it.now ? esc(it.now) : '<i>убрано</i>') + (src ? ` <small>${esc(src)}</small>` : '')) + `</span>${can && (it.del || it.was) ? `<button type="button" class="tl-btn" data-r="${i}.${j}">Вернуть</button>` : ''}</li>`;
+        const can = it.to ? D.right(it.ru) !== it.ru : it.del ? !D.has(it.ru) : now(it) !== it.was;
+        return `<li><span><b>${esc(it.ru)}</b> ` + (it.to ? '→ ' + esc(it.to) + ' <small>исправлена опечатка</small>' : it.del ? 'удалено' : `<small>${NAME[it.l] || ''}</small> ` + (it.was ? '<s>' + esc(it.was) + '</s> → ' : '') + (it.now ? esc(it.now) : '<i>убрано</i>') + (src ? ` <small>${esc(src)}</small>` : '')) + `</span>${can && (it.del || it.was) ? `<button type="button" class="tl-btn" data-r="${i}.${j}">Вернуть</button>` : ''}</li>`;
       };
       const head = [items.length && 'правок: ' + items.length, e.ok && 'проверено: ' + e.ok].filter(Boolean).join(', '), body = '<ul>' + items.slice(0, 6).map(row).join('') + '</ul>' + (items.length > 6 ? `<details><summary>Ещё ${items.length - 6}</summary><ul>${items.slice(6).map(row).join('')}</ul></details>` : '');
       return `<section class="dv-edit"><h4>${when(e.at)} · ${esc(who(e))} <small>${head}</small></h4>${items.length ? body : ''}</section>`;
     }).join('') + (data.edits.length >= more ? '<div class="dc-more"><button type="button" class="tl-btn" data-a="more">Показать раньше</button></div>' : '');
   }
   function revert(it) {
-    if (it.del) D.bring([{ ru: it.ru, kk: it.kk, en: it.en }]); else D.set(it.ru, it.l, it.was, { s: 'h', o: 'hand' });
-    window.say('«' + it.ru + '»: ' + (it.del ? 'возвращено в словарь.' : 'вернули «' + it.was + '».'));
+    if (it.to) { D.bring([{ ru: it.ru, kk: it.kk, en: it.en }]); D.keepName(it.ru); }      // прежние переводы и запрет исправлять снова
+    else if (it.del) D.bring([{ ru: it.ru, kk: it.kk, en: it.en }]); else D.set(it.ru, it.l, it.was, { s: 'h', o: 'hand' });
+    window.say('«' + it.ru + '»: ' + (it.to ? 'название больше не исправляется.' : it.del ? 'возвращено в словарь.' : 'вернули «' + it.was + '».'));
   }
 
   /* ---------- копии ---------- */

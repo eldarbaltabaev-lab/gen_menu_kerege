@@ -11,6 +11,7 @@
 @keyframes dcPulse { to { opacity: .25; } }
 .dc-text { flex: 1; min-width: 200px; font-weight: 600; font-size: 14px; line-height: 1.45; }
 .dc-bar .tl-btn, .dc-tools .tl-btn, .dc-tab .tl-btn, .dc-more .tl-btn { padding: 8px 13px; border-radius: 8px; white-space: nowrap; }
+#dictModal.dc-names thead { display: none; }
 .tl-btn.dc-hot { border-color: var(--neon); color: var(--neon); }
 .tl-btn:disabled { opacity: .45; cursor: default; }
 
