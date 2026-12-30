@@ -23,7 +23,7 @@ window.dictCloud = (() => {
   const SDK = (n) => 'https://www.gstatic.com/firebasejs/13.5.1/firebase-' + n + '.js', COL = 'dict', BASE = 'menu_dict_base', ON = 'menu_dict_login';
   const D = window.DICT, C = window.DictCore, get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, put = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { /* память браузера заполнена */ } };
 
-  const DAYCOPY = 'menu_dict_copy', SEEN = 'menu_note_seen', ASK = 'menu_who_ask', AIK = 'menu_ai_shared';      // ASK — вошли заново, имя ещё не подтвердили; AIK — общий ключ ИИ на случай, если сервер не ответит
+  const DAYCOPY = 'menu_dict_copy', SEEN = 'menu_note_seen', ASK = 'menu_who_ask', AIK = 'menu_ai_shared', ISSUER = 'Gen-Menu';      // ASK — вошли заново, имя ещё не подтвердили; AIK — общий ключ ИИ на случай, если сервер не ответит; ISSUER — имя сайта в приложении с кодами
   let role = 'user', shared = {}, stopSet = null, turn = 0, ready = false;      // role: dev — разработчик, user — сотрудник, old — правила на сервере старые
   let A, S, auth, db, loading = null, stop = null, cloud = null, first = true, byHand = false, stuck = false, own = false, refuse = '', free = false, timer = 0, waiting = [];
   /* free — работаем без входа, потому что сервер не отвечает */
@@ -208,32 +208,75 @@ window.dictCloud = (() => {
   /* ---------- окно входа: закрывает весь сайт, пока не вошли ----------
      Разметка в index.html (#gate). Класс gated на <html> ставит ещё до загрузки скриптов сам index.html: вход помнится,
      поэтому тот, кто уже входил, окна не видит и может работать даже без связи. */
-  const root = document.documentElement, form = document.querySelector('#gate form'), err = form.querySelector('.gt-err'), enter = form.querySelector('.btn'), skip = form.querySelector('.gt-skip');
+  const root = document.documentElement, form = document.querySelector('#gate form'), err = form.querySelector('.gt-err'), enter = form.querySelector('.btn'), skip = form.querySelector('.gt-skip'), back = form.querySelector('.gt-back');
   const gated = () => root.classList.contains('gated');
   const DOWN = 'Сервер не отвечает. Меню и переводы можно делать и без него.';
-  let hang = 0;
-  const rest = (text = '', free = false) => { clearTimeout(hang); err.textContent = text; skip.hidden = !free; enter.disabled = false; enter.textContent = 'Войти'; };
+  let hang = 0, asked = null;                                                      // asked — пароль верный, Firebase ждёт код с телефона
+  const rest = (text = '', free = false) => { clearTimeout(hang); err.textContent = text; skip.hidden = !free; enter.disabled = false; enter.textContent = asked ? 'Подтвердить' : 'Войти'; };
+  const wait = (text) => { rest(); enter.disabled = true; enter.textContent = text; hang = setTimeout(down, 8000); };
+  /* Второй шаг входа: вместо почты и пароля поле для кода. r — ответ Firebase «нужен код», null — вернуть первый шаг */
+  function codeStep(r) {
+    asked = r; form.email.hidden = form.pass.hidden = !!r; form.code.hidden = back.hidden = !r; form.code.value = form.pass.value = '';
+    form.querySelector('h2').textContent = r ? 'Код с телефона' : 'Вход в систему';
+    form.querySelector('p').textContent = r ? 'Откройте приложение-аутентификатор и введите 6 цифр для «' + ISSUER + '».' : 'Введите почту и пароль. Вход запомнится на этом компьютере.';
+  }
+  back.onclick = () => { byHand = false; put(ASK, null); codeStep(null); rest(); toForm(); };
   function openGate(text = '', free = false) {
     if (gated() && !text) return;                                                  // окно уже открыто: не мешаем печатать
-    root.classList.add('gated'); rest(text, free); toForm();
+    root.classList.add('gated'); codeStep(null); rest(text, free); toForm();
   }
-  function pass() { root.classList.remove('gated'); rest(); }
+  function pass() { root.classList.remove('gated'); if (asked) codeStep(null); rest(); }
   const down = () => { err.textContent = DOWN; skip.hidden = false; };
   /* «Продолжить без сервера»: словарь с этого компьютера, правки уйдут после входа */
   skip.onclick = () => { pass(); if (auth && auth.currentUser) set(state); else { free = true; set(auth ? 'off' : 'lost'); } };
   const toForm = () => { if (matchMedia('(hover: hover)').matches) (form.email.value ? form.pass : form.email).focus(); };      // на телефоне не открываем клавиатуру сами
+  /* Код с телефона проверяет сервер: пока он неверный, Firebase вход не выдаёт */
+  async function sendCode() {
+    const code = form.code.value.replace(/\D/g, ''); if (code.length !== 6) { err.textContent = 'Код состоит из 6 цифр.'; form.code.focus(); return; }
+    wait('Проверяю…');
+    try { await asked.resolveSignIn(A.TotpMultiFactorGenerator.assertionForSignIn(asked.hints.find((h) => h.factorId === 'totp').uid, code)); }      // окно закроет meetUser
+    catch (x) {
+      const c = x.code || '';
+      if (/invalid-verification-code|missing-code/.test(c)) { rest('Неверный код. Подождите новый и введите его. Время на телефоне должно быть точным.'); form.code.value = ''; form.code.focus(); }
+      else if (/too-many/.test(c)) rest('Слишком много попыток. Подождите несколько минут.');
+      else if (/timeout|expired|multi-factor-session/.test(c)) { back.click(); err.textContent = 'Время вышло. Войдите ещё раз.'; }
+      else { console.warn('код:', x); rest(DOWN, true); }
+    }
+  }
   form.addEventListener('submit', async (e) => {
-    e.preventDefault(); const mail = form.email.value.trim(), pw = form.pass.value;
+    e.preventDefault(); if (asked) { sendCode(); return; } const mail = form.email.value.trim(), pw = form.pass.value;
     if (!mail || !pw) { err.textContent = 'Введите почту и пароль.'; return; }
-    rest(); enter.disabled = true; enter.textContent = 'Вхожу…'; hang = setTimeout(down, 8000);
+    wait('Вхожу…');
     try { await load(); byHand = true; put(ASK, '1'); const u = auth.currentUser; await A.signInWithEmailAndPassword(auth, mail, pw); form.pass.value = ''; if (u && u.uid === auth.currentUser.uid) listen(); }      // окно закроет meetUser, когда сервер подтвердит доступ
     catch (x) {
-      byHand = false; put(ASK, null); const c = x.code || '';
+      const c = x.code || ''; if (c === 'auth/multi-factor-auth-required') { codeStep(A.getMultiFactorResolver(auth, x)); rest(); form.code.focus(); return; }
+      byHand = false; put(ASK, null);
       const text = /invalid-credential|wrong-password|user-not-found|invalid-email|INVALID/.test(c) ? 'Неверная почта или пароль.' : /too-many/.test(c) ? 'Слишком много попыток. Подождите несколько минут.' : /user-disabled/.test(c) ? 'Этот вход отключён в Firebase.' :
         /operation-not-allowed|configuration-not-found/.test(c) ? 'В Firebase не включён вход по почте и паролю (Authentication → Sign-in method).' : '';
       rest(text || DOWN, !text); if (!text) console.warn('вход:', x);
     }
   });
+
+  /* ---------- телефон разработчика: подключить и отключить (окно — в dev.js) ----------
+     Ключ хранит Firebase, на сайте и в браузере он не остаётся. Перед любой переменой Firebase требует пароль заново. */
+  const factor = () => (auth && auth.currentUser && A.multiFactor(auth.currentUser).enrolledFactors.find((f) => f.factorId === 'totp')) || null;
+  async function again(pw, code) {
+    const u = auth.currentUser;
+    try { await A.reauthenticateWithCredential(u, A.EmailAuthProvider.credential(u.email, pw)); }
+    catch (x) { if (x.code !== 'auth/multi-factor-auth-required') throw x; const r = A.getMultiFactorResolver(auth, x); await r.resolveSignIn(A.TotpMultiFactorGenerator.assertionForSignIn(r.hints.find((h) => h.factorId === 'totp').uid, code)); }
+    return u;
+  }
+  const phone = {
+    mail, since: () => { const f = factor(); return f ? Date.parse(f.enrollmentTime) || 0 : null; },
+    async start(pw) {
+      const u = await again(pw, ''), s = await A.TotpMultiFactorGenerator.generateSecret(await A.multiFactor(u).getSession());
+      return { key: s.secretKey, url: s.generateQrCodeUrl(encodeURIComponent(u.email), ISSUER), done: (code) => A.multiFactor(u).enroll(A.TotpMultiFactorGenerator.assertionForEnrollment(s, code), 'Телефон') };
+    },
+    async off(pw, code) {
+      const u = await again(pw, code); refuse = 'Телефон отключён. Войдите заново.';      // после отключения Firebase может завершить вход: причину покажет окно входа
+      try { await A.multiFactor(u).unenroll(factor()); } finally { if (auth.currentUser) refuse = ''; }
+    }
+  };
 
   /* ---------- шапка сайта: «Вы» (сменить имя, само имя в подсказке) и «Выйти». Разработчику «Вы» не показываем ---------- */
   const dock = document.querySelector('nav.dock'), mk = (id, html, f) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn alt'; b.id = id; b.hidden = true; b.innerHTML = html; b.onclick = f; dock.append(b); return b; };
@@ -317,7 +360,7 @@ window.dictCloud = (() => {
   if (get(AIK)) setTimeout(() => document.dispatchEvent(new CustomEvent('menu:key')), 0);      // ключ с прошлого раза: кнопка ключа узнаёт о нём сразу
 
   return {
-    state: () => (gated() ? 'wait' : state), status, role: () => (state === 'off' ? 'user' : role), key, panel,
+    state: () => (gated() ? 'wait' : state), status, phone, role: () => (state === 'off' ? 'user' : role), key, panel,
     /* для dev.js: на сервере эти действия всё равно разрешены только разработчику */
     api: () => ({ S, db, shared, sign, saveCopy, today }),
     /* меню загружено: сначала дождаться общего словаря, чтобы не проверять заново уже проверенное */

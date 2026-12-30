@@ -10,7 +10,7 @@ window.devPanel = (() => {
   const p2 = (n) => String(n).padStart(2, '0'), when = (t) => { const d = new Date(t); return p2(d.getDate()) + '.' + p2(d.getMonth() + 1) + '.' + d.getFullYear() + ', ' + p2(d.getHours()) + ':' + p2(d.getMinutes()); };
   const many = (n, one, few, lot) => (n % 10 === 1 && n % 100 !== 11 ? one : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? few : lot);
   const dm = (s) => s.slice(8, 10) + '.' + s.slice(5, 7), who = (x) => x.who || x.by || 'без имени', big = (n) => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+$)/g, '\u202f');
-  const TABS = [['sum', 'Сводка'], ['menus', 'Меню'], ['edits', 'Правки словаря'], ['ai', 'ИИ'], ['copies', 'Копии'], ['fails', 'Сбои'], ['note', 'Объявление']];
+  const TABS = [['sum', 'Сводка'], ['menus', 'Меню'], ['edits', 'Правки словаря'], ['ai', 'ИИ'], ['copies', 'Копии'], ['fails', 'Сбои'], ['note', 'Объявление'], ['phone', 'Вход']];
   let tab = 'sum', data = null, trouble = '', person = '', word = '', more = 60, box = null;
 
   /* ---------- данные с сервера ---------- */
@@ -27,7 +27,7 @@ window.devPanel = (() => {
   async function refresh() {
     trouble = ''; draw();
     try { await load(); } catch (e) { console.error(e); trouble = e.code === 'permission-denied' ? 'сервер не открыл журнал: проверьте правила Firestore' : 'не удалось загрузить: ' + (e.code || e.message); }
-    draw();
+    if (tab === 'phone' && box && data) $('.dv-again', box).textContent = 'Обновить'; else draw();      // на вкладке «Вход» могут уже печатать пароль: не стираем
   }
 
   /* ---------- расход ИИ ---------- */
@@ -98,6 +98,47 @@ window.devPanel = (() => {
     }
   };
 
+  /* ---------- вход по коду с телефона ----------
+     Сам вход и запросы к Firebase — phone в dict-cloud.js. pair — идёт подключение: ключ, картинка и ввод первого кода */
+  const P = () => window.dictCloud.phone; let pair = null, pmsg = '', setup = false, pbusy = false;
+  const field = (name, label, code) => `<label>${label}<input name="${name}" ${code ? 'inputmode="numeric" maxlength="7" autocomplete="one-time-code" placeholder="6 цифр"' : 'type="password" autocomplete="current-password"'} required></label>`;
+  VIEW.phone = () => {
+    const at = P().since(), go = (n) => `<button class="tl-btn dc-hot"${pbusy ? ' disabled' : ''}>${pbusy ? 'Проверяю…' : n}</button>`, bad = pmsg ? `<p class="dc-err" role="alert">${esc(pmsg)}</p>` : '';
+    const top = '<p class="dc-note">Кроме пароля сайт спросит 6 цифр из приложения на вашем телефоне (Google Authenticator, Microsoft Authenticator). Только для вас: у сотрудников вход не меняется. Код проверяет сервер, один раз при входе, до выхода.</p>';
+    if (pair) return top + `<div class="dv-pair"><div class="dv-qr">${pair.qr || '<p class="dc-note">Картинка не загрузилась, введите ключ вручную.</p>'}</div><div><ol><li>Откройте приложение на телефоне, нажмите «+» и «Сканировать QR-код».</li><li>Не сканируется: введите ключ вручную.<br><code>${esc(pair.key)}</code></li><li><b>Запишите этот ключ на бумаге.</b> С ним коды можно получить на новом телефоне. Потом сайт его не покажет.</li><li>Введите код из приложения.</li></ol>
+      <form class="dc-add dv-form" id="dvPair">${field('code', 'Код с телефона', true)}${go('Подключить')}<button type="button" class="tl-btn" data-a="nopair">Отмена</button>${bad}</form></div></div>`;
+    if (at !== null) return top + `<div class="dc-line dv-ok"><b>Телефон подключён${at ? ' ' + when(at) : ''}</b><span>На других компьютерах, где вы вошли раньше, один раз нажмите «Выйти» и войдите с кодом.</span></div>
+      <h3>Отключить или сменить телефон</h3><p class="dc-note">После отключения хватит одного пароля. Новый телефон подключается здесь же. Телефон потерян, а ключа на бумаге нет: в README раздел «Вход по коду».</p><form class="dc-add dv-form" id="dvOff">${field('pass', 'Пароль')}${field('code', 'Код с телефона', true)}${go('Отключить')}${bad}</form>`;
+    return top + `<div class="dc-line"><b>Телефон не подключён</b><span>Для входа хватает пароля.</span></div><form class="dc-add dv-form" id="dvPhone">${field('pass', 'Ваш пароль от этого сайта')}${go('Подключить телефон')}${bad}</form>` + (setup ? `<h3>Сначала один раз включите коды в Firebase</h3><ol class="dv-steps">
+      <li>Откройте <a href="https://console.firebase.google.com/project/gen-menu/authentication/settings" target="_blank" rel="noopener">Firebase → Authentication → Settings</a> и нажмите обновление до Identity Platform (Upgrade). Карта не нужна, бесплатно до 3000 входящих людей в день.</li>
+      <li>Откройте <a href="https://shell.cloud.google.com/?project=gen-menu&show=terminal" target="_blank" rel="noopener">Google Cloud Shell</a> с того же аккаунта Google, где создан проект.</li>
+      <li>Вставьте команду, нажмите Enter, в окне Google нажмите «Авторизовать». <button type="button" class="tl-btn" data-a="cmd">Скопировать команду</button><pre>${esc(command())}</pre></li>
+      <li>Появилось «ГОТОВО»: вернитесь сюда и снова нажмите «Подключить телефон».</li></ol>` : '');
+  };
+  /* Команда для Cloud Shell: включает коды в проекте и отмечает почту разработчика проверенной, без этого Firebase телефон не подключит */
+  const command = () => `P=gen-menu; E='${P().mail().replace(/'/g, '')}'; U=https://identitytoolkit.googleapis.com; T=$(gcloud auth print-access-token)
+q() { curl -s -X "$1" "$U/$2" -H "Authorization: Bearer $T" -H "X-Goog-User-Project: $P" -H 'Content-Type: application/json' -d "$3"; }
+A=$(q PATCH "admin/v2/projects/$P/config?updateMask=mfa" '{"mfa":{"providerConfigs":[{"state":"ENABLED","totpProviderConfig":{"adjacentIntervals":1}}]}}')
+I=$(q POST "v1/projects/$P/accounts:lookup" "{\\"email\\":[\\"$E\\"]}" | grep -o '"localId": *"[^"]*"' | cut -d'"' -f4)
+B=$(q POST "v1/projects/$P/accounts:update" "{\\"localId\\":\\"$I\\",\\"emailVerified\\":true}")
+if echo "$A" | grep -q totpProviderConfig && echo "$B" | grep -q '"localId"'; then echo ГОТОВО; else echo "НЕ ПОЛУЧИЛОСЬ: $A $B"; fi`;
+  const why = (e) => {
+    const c = e.code || '';
+    if (/wrong-password|invalid-credential/.test(c)) return 'Неверный пароль.';
+    if (/invalid-verification-code|missing-code/.test(c)) return 'Неверный код. Подождите новый и введите его. Время на телефоне должно быть точным.';
+    if (/operation-not-allowed|unverified-email/.test(c)) { setup = true; return 'Коды в Firebase ещё не включены.'; }
+    if (/too-many/.test(c)) return 'Слишком много попыток. Подождите несколько минут.';
+    if (/timeout|expired|session|recent-login/.test(c)) { pair = null; return 'Время вышло. Начните заново.'; }
+    return /network/.test(c) ? 'Нет связи с сервером.' : 'Не получилось: ' + (c || e.message);
+  };
+  async function turn(f) { if (pbusy) return; pbusy = true; pmsg = ''; draw(); try { await f(); } catch (e) { console.warn('вход по коду:', e); pmsg = why(e); } pbusy = false; draw(); const i = $('#dvPair input, #dvPhone input, #dvOff input', box); if (i && tab === 'phone') i.focus(); }
+  const qrLib = () => (window.qrcode ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'qr.js' + (/\?v=\d+/.exec($('script[src^="dict-cloud.js"]').getAttribute('src')) || [''])[0]; s.onload = ok; s.onerror = no; document.head.append(s); }));
+  const connect = (pw) => turn(async () => {
+    const p = await P().start(pw); setup = false;
+    try { await qrLib(); const q = window.qrcode(0, 'M'); q.addData(p.url); q.make(); p.qr = q.createSvgTag({ cellSize: 4, margin: 16, scalable: true, alt: 'QR-код для приложения' }); } catch (e) { console.warn('QR-код:', e); }      // не нарисовался: ключ можно ввести вручную
+    pair = p;
+  });
+
   /* ---------- правки словаря ---------- */
   const FROM = { file: 'из файла', ai: 'ИИ', google: 'Google', hand: 'вручную' };
   const now = (it) => D.value(it.ru, it.l);
@@ -131,7 +172,7 @@ window.devPanel = (() => {
   function draw() {
     if (!box) return;
     box.innerHTML = '<div class="dv-tabs" role="tablist">' + TABS.map(([k, n]) => `<button type="button" role="tab" aria-selected="${k === tab}" class="tl-chip${k === tab ? ' on' : ''}" data-tab="${k}">${n}</button>`).join('') + `<button type="button" class="tl-btn dv-again" data-a="again">${data ? 'Обновить' : 'Загружаю…'}</button></div>` +
-      (trouble ? `<div class="dc-line bad"><b>Панель: ${esc(trouble)}</b></div>` : '') + (data ? `<div class="dv-body">${VIEW[tab]()}</div>` : trouble ? '' : '<p class="dc-note">Загружаю данные…</p>');
+      (trouble ? `<div class="dc-line bad"><b>Панель: ${esc(trouble)}</b></div>` : '') + (data || tab === 'phone' ? `<div class="dv-body">${VIEW[tab]()}</div>` : trouble ? '' : '<p class="dc-note">Загружаю данные…</p>');
   }
   const save = async (id, x) => { const { S, db, sign } = api(); await S.setDoc(S.doc(db, 'set', id), Object.assign({}, x, { at: Date.now() }, sign())); };
   const settle = () => new Promise((r) => setTimeout(r, 300));                     // настройки приходят обратно через подписку
@@ -139,7 +180,7 @@ window.devPanel = (() => {
 
   async function click(e) {
     const b = e.target.closest('button'); if (!b) return; const s = b.dataset;
-    if (s.tab) { tab = s.tab; draw(); } else if ('p' in s) { person = s.p; draw(); }
+    if (s.tab) { tab = s.tab; pmsg = ''; draw(); } else if ('p' in s) { person = s.p; draw(); }
     else if (s.r) { const [i, j] = s.r.split('.'); revert(data.edits[i].items[j]); $('#dvEdits', box).innerHTML = editList(); }
     else if (s.xls) act(async () => { const { c, rows } = await copyRows(s.xls); M.excel(rows.sort((x, y) => x.ru.localeCompare(y.ru)).map((x) => [x.ru, x.kk ? x.kk.v : '', x.en ? x.en.v : '', M.mark(x)[1]]), 'Копия_словаря_от_' + c.id.slice(0, 10)); });
     else if (s.back) act(async () => {
@@ -148,6 +189,8 @@ window.devPanel = (() => {
       if (!confirm('Вернуть словарь на ' + when(c.at) + '?\n\nПоявится блюд: ' + d.add + '\nИзменится: ' + d.edit + '\nУдалится: ' + d.del + '\n\nЭто увидят все, кто работает в общем словаре.')) return;
       await api().saveCopy(api().today() + '_' + p2(new Date().getHours()) + p2(new Date().getMinutes()) + p2(new Date().getSeconds())); D.replace(d.to); await load(); window.say('Словарь возвращён на ' + when(c.at) + '. Перед этим сделана копия.');
     });
+    else if (s.a === 'nopair') { pair = null; pmsg = ''; draw(); }
+    else if (s.a === 'cmd') navigator.clipboard.writeText(command()).then(() => window.say('Команда скопирована.'), () => window.say('Не скопировалось: выделите текст команды вручную.', true));
     else if (s.a === 'again') refresh(); else if (s.a === 'more') { more += 100; refresh(); }
     else if (s.a === 'copy') act(async () => { const d = new Date(); await api().saveCopy(api().today() + '_' + p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds())); await load(); }, 'Копия словаря сделана.');
     else if (s.a === 'nofails') { if (confirm('Удалить из журнала все сбои? Вернуть их будет нельзя.')) act(async () => { const { S, db } = api(), all = await S.getDocs(S.collection(db, 'fails')); await wipe(all.docs.map((d) => ['fails', d.id])); await load(); }, 'Список сбоев очищен.'); }
@@ -155,7 +198,11 @@ window.devPanel = (() => {
     else if (s.a === 'nokey') { if (confirm('Убрать общий ключ ИИ? На других компьютерах ИИ перестанет работать, пока вы не зададите новый. Где сейчас нет связи с сервером, ключ исчезнет, когда она появится.')) act(() => save('ai', { key: '', limit: Number((api().shared.ai || {}).limit) || 0 }), 'Общий ключ убран.'); }
   }
   function submit(e) {
-    e.preventDefault(); const f = e.target;
+    e.preventDefault(); const f = e.target, code = f.code ? f.code.value.replace(/\D/g, '') : '';
+    if (f.code && code.length !== 6) { pmsg = 'Код состоит из 6 цифр.'; draw(); return; }
+    if (f.id === 'dvPhone') connect(f.pass.value);
+    if (f.id === 'dvPair') turn(async () => { await pair.done(code); pair = null; window.say('Телефон подключён. Со следующего входа сайт спросит код.'); });
+    if (f.id === 'dvOff') { const pw = f.pass.value; if (confirm('Отключить вход по коду? Для входа снова хватит одного пароля.')) turn(async () => { await P().off(pw, code); window.say('Телефон отключён.'); }); }
     if (f.id === 'dvNote') { const t = f.text.value.trim(); if (!t) { window.say('Напишите текст объявления.', true); return; } act(() => save('note', { text: t }), 'Объявление показано всем.'); }
     if (f.id === 'dvKey') { const old = api().shared.ai || {}; act(() => save('ai', { key: f.key.value.trim() || old.key || '', limit: Math.max(0, Math.round(Number(f.limit.value) || 0)) }), 'Настройки ИИ сохранены для всех компьютеров.'); }
   }
@@ -174,7 +221,7 @@ window.devPanel = (() => {
   /* кнопка в шапке сайта, видна только разработчику */
   const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn alt'; btn.id = 'devBtn'; btn.textContent = 'Разработчик'; btn.onclick = () => window.dictCloud.panel();
   document.getElementById('outBtn').before(btn);
-  const gate = () => { const ok = window.dictCloud.role() === 'dev'; btn.hidden = !ok; if (!ok) { data = null; const m = document.getElementById('devPanel'); if (m) { M.shut(m); if (box) box.innerHTML = ''; } } };
+  const gate = () => { const ok = window.dictCloud.role() === 'dev'; btn.hidden = !ok; if (!ok) { data = pair = null; pmsg = ''; const m = document.getElementById('devPanel'); if (m) { M.shut(m); if (box) box.innerHTML = ''; } } };
   document.addEventListener('menu:role', gate); gate();
   return { open };
 })();

@@ -36,6 +36,20 @@
   кнопкой «Вы» в шапке сайта (`#whoBtn`).
 - `apiKey` в `dict-cloud.js` не секретный, он только называет проект.
 
+### Вход по коду (только разработчик)
+- Кроме пароля — 6 цифр из приложения-аутентификатора. Подключение: «Разработчик» → «Вход». Пока телефон не подключён, хватает пароля.
+- Код проверяет Firebase: без него вход не выдаётся, правила Firestore менять не нужно. Ключ хранит Firebase, на сайте и в браузере он не остаётся.
+- Один раз в проекте: обновить Authentication до Identity Platform (Firebase → Authentication → Settings) и выполнить в Google Cloud Shell команду,
+  которую покажет вкладка «Вход». Она включает коды и отмечает почту разработчика проверенной, без этого Firebase телефон не подключит.
+- Код: `phone` и `codeStep()` в `dict-cloud.js`, вкладка — `VIEW.phone` в `dev.js`. `qr.js` — библиотека qrcode-generator 2.0.4 (MIT), загружается только при подключении.
+- **Телефон потерян, ключа на бумаге нет** — в [Google Cloud Shell](https://shell.cloud.google.com/?project=gen-menu&show=terminal), затем подключить новый:
+```bash
+read -p 'Почта разработчика: ' E; P=gen-menu; U=https://identitytoolkit.googleapis.com/v1/projects/$P; T=$(gcloud auth print-access-token)
+q() { curl -s "$U/$1" -H "Authorization: Bearer $T" -H "X-Goog-User-Project: $P" -H 'Content-Type: application/json' -d "$2"; }
+I=$(q accounts:lookup "{\"email\":[\"$E\"]}" | grep -o '"localId": *"[^"]*"' | cut -d'"' -f4)
+q accounts:update "{\"localId\":\"$I\",\"mfa\":{}}"
+```
+
 ### Панель разработчика
 - `dev.js` и `dev.css` загружает `dict-cloud.js`, только если вход принадлежит разработчику. Кто разработчик, решают правила: сайт пробует прочитать `dev/me`.
   Документ `canary/x` закрыт для всех. Если он открылся, на сервере старые правила, и панель выключена.
