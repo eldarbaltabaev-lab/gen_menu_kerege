@@ -188,9 +188,13 @@ window.dictCloud = (() => {
 
   /* ---------- строка в окне словаря ---------- */
   const box = document.createElement('div'); box.className = 'dc-cloud';
-  box.innerHTML = '<div class="dc-bar" role="status"><i class="dc-dot"></i><span class="dc-text"></span><button type="button" class="tl-btn dc-hot" data-x="in">Войти</button><button type="button" class="tl-btn" data-x="again">Повторить</button><button type="button" class="tl-btn" data-x="name"></button><button type="button" class="tl-btn dc-hot" data-x="dev">Панель разработчика</button><button type="button" class="tl-btn" data-x="out">Выйти</button></div>' +
+  box.innerHTML = '<div class="dc-bar" role="status"><i class="dc-dot"></i><span class="dc-text"></span><button type="button" class="tl-btn dc-hot" data-x="in">Войти</button><button type="button" class="tl-btn" data-x="again">Повторить</button><button type="button" class="tl-btn dc-hot" data-x="dev">Панель разработчика</button><button type="button" class="tl-btn" data-x="out">Выйти</button></div>' +
     '<form class="dc-add hide"><input name="email" type="email" placeholder="Почта" autocomplete="username" aria-label="Почта"><input name="pass" type="password" placeholder="Пароль" autocomplete="current-password" aria-label="Пароль"><button class="tl-btn dc-hot">Войти</button><p class="dc-err" role="alert"></p></form>';
   document.querySelector('#dictModal .dict-search-wrapper').before(box);
+  /* имя сотрудника в шапке сайта: видно, кто работает, и его можно сменить. Разработчику и без входа не показываем */
+  const who$ = document.createElement('button'); who$.type = 'button'; who$.className = 'btn alt dc-who'; who$.id = 'whoBtn'; who$.hidden = true; who$.onclick = () => askName();
+  who$.innerHTML = '<b></b><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+  document.querySelector('nav.dock').append(who$);
   const q = (s) => box.querySelector(s), form = q('form'), err = q('.dc-err');
   function show() {
     const TEXT = { off: 'Словарь только на этом компьютере. Войдите, чтобы он был общим.', wait: named ? 'Введите имя, и словарь загрузится.' : 'Соединяюсь с общим словарём…', on: fly.size ? 'Отправляю в общий словарь: ' + fly.size + '…' : 'Общий словарь: все правки сохранены на сервере.', lost: 'Нет связи с общим словарём. Правки сохраняются здесь и уйдут сами, когда она появится.', err: 'Общий словарь не работает: ' + note + '. Правки сохраняются на этом компьютере.' };
@@ -199,7 +203,7 @@ window.dictCloud = (() => {
     q('[data-x=in]').hidden = state !== 'off' || !form.classList.contains('hide');
     q('[data-x=again]').hidden = state !== 'err' && !(state === 'lost' && !loading);
     q('[data-x=dev]').hidden = role !== 'dev';
-    q('[data-x=name]').hidden = !ready || role === 'dev'; q('[data-x=name]').textContent = window.journal.who() ? 'Вы: ' + window.journal.who() : 'Как вас зовут?';
+    const w = window.journal.who(); who$.hidden = !ready || role === 'dev'; who$.querySelector('b').textContent = w ? 'Вы: ' + w : 'Как вас зовут?'; who$.title = w ? w + '. Нажмите, чтобы сменить имя' : 'Ввести имя';
     q('[data-x=out]').hidden = !auth || !auth.currentUser;
     if (state !== 'off') form.classList.add('hide');
     window.menuDict.paint();
@@ -215,7 +219,7 @@ window.dictCloud = (() => {
   box.addEventListener('click', (e) => {
     const b = e.target.closest('[data-x]'); if (!b) return;
     if (b.dataset.x === 'in') { form.classList.remove('hide'); show(); form.email.focus(); }
-    else if (b.dataset.x === 'dev') panel(); else if (b.dataset.x === 'name') askName();
+    else if (b.dataset.x === 'dev') panel();
     else if (b.dataset.x === 'again') { if (auth && auth.currentUser) listen(); else start(); }
     else A.signOut(auth).then(() => window.say('Вы вышли. Словарь остался на этом компьютере, новые правки уйдут в общий после входа.'));
   });
@@ -232,7 +236,7 @@ window.dictCloud = (() => {
     btn.disabled = false;
   });
   /* ---------- имя: сразу после входа, до загрузки словаря ----------
-     must — обязательное окно: закрыть его нельзя, можно ввести имя или выйти. Без must имя меняют из строки в окне словаря. */
+     must — обязательное окно: закрыть его нельзя, можно ввести имя или выйти. Без must имя меняют кнопкой в шапке сайта. */
   let named = null;                                                                // ждёт ответа обязательного окна
   const nameOver = () => { const m = document.getElementById('dcName'); if (m && m.dataset.must) { delete m.dataset.must; window.menuDict.shut(m); } if (named) named(); named = null; show(); };
   function askName(must) {
@@ -250,7 +254,7 @@ window.dictCloud = (() => {
     m.classList.remove('hide'); f.who.focus(); f.who.select();
     return new Promise((ok) => { if (must) named = ok; show(); });
   }
-  window.addEventListener('storage', (e) => { if (e.key === ASK && !e.newValue && named) nameOver(); });      // имя ввели в соседней вкладке
+  window.addEventListener('storage', (e) => { if (e.key === ASK && !e.newValue && named) nameOver(); else if (e.key === 'menu_who') show(); });      // имя ввели в соседней вкладке
 
   /* ---------- объявление разработчика ---------- */
   const note$ = document.createElement('div'); note$.className = 'dc-annc'; note$.hidden = true; note$.setAttribute('role', 'status');
