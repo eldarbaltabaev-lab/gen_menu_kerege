@@ -6,9 +6,10 @@
 <script src="/common/suite.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <title>Генерация Меню</title>
-<link rel="stylesheet" href="styles.css?v=2">
-<link rel="stylesheet" href="wide.css?v=2">
-<link rel="stylesheet" href="suite.css?v=2">
+<link rel="stylesheet" href="styles.css?v=3">
+<link rel="stylesheet" href="wide.css?v=3">
+<link rel="stylesheet" href="dict.css?v=3">
+<link rel="stylesheet" href="suite.css?v=3">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
@@ -43,7 +44,7 @@
         <h2><i class="jk ink">辞</i>Словарь переводов</h2>
         <button class="modal-close" id="closeDict">&times;</button>
       </div>
-      <p>Все блюда, которые вы переводили или редактировали. Можете изменить перевод прямо здесь — он сохранится навсегда.</p>
+      <p>Словарь заполняется сам: из файлов меню и из переводов Google и ИИ. Исправьте перевод прямо в таблице, и ИИ больше не будет его менять.</p>
         <div class="dict-search-wrapper">
           <span class="dict-search-icon">🔍</span>
           <input type="text" id="dictSearch" placeholder="Поиск по русскому, казахскому или английскому..." autocomplete="off">
@@ -82,13 +83,13 @@
       <article class="nw-item is-new" style="--i:0"><span class="nw-k" aria-hidden="true">1</span><div><h3>Загрузите файл</h3><p>Перетащите Excel-файл недельного меню (.xlsx или .xlsm) в зону загрузки или нажмите на неё и выберите файл.</p></div></article>
       <article class="nw-item is-new" style="--i:1"><span class="nw-k" aria-hidden="true">2</span><div><h3>Выберите неделю</h3><p>В списке «Неделя» выберите нужную. Появятся карточки дней. Листайте их кнопками ❮ ❯ или клавишами ← → на клавиатуре.</p></div></article>
       <article class="nw-item is-new" style="--i:2"><span class="nw-k" aria-hidden="true">3</span><div><h3>Проверьте и поправьте</h3><p>Любое название можно изменить прямо в карточке: сверху русский, ниже казахский и английский. Галочка слева значит «блюдо попадёт в файл». Без галочки блюда в файле не будет.</p></div></article>
-      <article class="nw-item is-new" style="--i:3"><span class="nw-k" aria-hidden="true">4</span><div><h3>Переведите (по желанию)</h3><p>Кнопки «Перевести всё»: через Google или через ИИ. Для ИИ нужен API-ключ, его вводят в «Настроить ИИ». Блюда, которые уже переводились, берутся из словаря мгновенно.</p></div></article>
+      <article class="nw-item is-new" style="--i:3"><span class="nw-k" aria-hidden="true">4</span><div><h3>Переведите и проверьте</h3><p>Готовые переводы из файла сайт сразу записывает в словарь, а ИИ проверяет их смысл и исправляет ошибки. Недостающее переведут кнопки «Перевести всё» для отмеченных блюд. Что исправлено, видно в «Что изменилось», прежний перевод можно вернуть. Для ИИ нужен API-ключ, его вводят в «Настроить ИИ».</p></div></article>
       <article class="nw-item is-new" style="--i:4"><span class="nw-k" aria-hidden="true">5</span><div><h3>Скачайте результат</h3><p>Всю неделю: «Скачать неделю» (.docx или .jpeg, архивом ZIP). Один день или один приём пищи: кнопки на карточке дня (📄 Word, 🖼️ картинка).</p></div></article>
         </div>
 
         <div class="nw-sec">Что ещё умеет сайт</div>
         <div class="hp-grid">
-      <div class="hp-card"><h4><i class="jk">辞</i>Словарь</h4><p>Кнопка «Словарь» в шапке: все переводы, поиск по трём языкам и правка прямо в таблице. Исправленный перевод запоминается.</p></div>
+      <div class="hp-card"><h4><i class="jk">辞</i>Словарь</h4><p>Заполняется сам из файлов и переводов. У каждого блюда отметка: не проверено, проверено, исправил ИИ или проверили вы. То, что проверили вы, ИИ не меняет, только предлагает вариант. «Удалить лишнее» покажет пустые строки и повторы, «Вернуть удалённое» работает 30 дней.</p></div>
       <div class="hp-card"><h4><i class="jk ink">寸</i>Вид JPEG</h4><p>Блок внизу страницы: размер шрифтов, ширина, мин. и макс. высота картинки и предпросмотр. Удобно, чтобы меню влезало в экран телевизора.</p></div>
       <div class="hp-card"><h4><i class="jk">出</i>День и приём пищи</h4><p>На карточке дня: кнопки 📄 и 🖼️ в разделителях (Завтрак, Обед, Ужин) и «День .docx / .jpeg» внизу. За день файлы собираются в ZIP.</p></div>
       <div class="hp-card"><h4><i class="jk ink">日</i>Тема</h4><p>Кнопка «Светлая / Тёмная» переключает оформление. Выбор запоминается.</p></div>
@@ -98,12 +99,14 @@
 
         <div class="nw-sec">Частые вопросы</div>
         <div class="hp-faq">
-      <details><summary>Куда делись мои переводы?</summary><p>Переводы хранятся в памяти браузера на этом устройстве. Если очистить данные сайта или открыть меню на другом компьютере, переводов там не будет. Одно и то же меню на другом устройстве придётся переводить заново.</p></details>
+      <details><summary>Куда делись мои переводы?</summary><p>Если вы вошли в общий словарь, он хранится на сервере: войдите на любом компьютере, и переводы появятся сами. Без входа словарь лежит только в памяти этого браузера и пропадёт, если очистить данные сайта. Копию можно сохранить: «Словарь» → «Скачать Excel».</p></details>
+      <details><summary>Как сделать словарь общим?</summary><p>Откройте «Словарь» и нажмите «Войти». Почту и пароль выдаёт владелец сайта. После входа введите своё имя, и словарь загрузится. Сменить имя можно кнопкой «Вы: …» вверху страницы. Правки сразу видны на всех компьютерах, где вошли в словарь. Если связи нет, правки сохраняются здесь и уходят сами, когда она появится. Вход запоминается на этом компьютере. Очистить общий словарь целиком может только разработчик сайта.</p></details>
+      <details><summary>Почему сайт спрашивает перед скачиванием?</summary><p>У отмеченных блюд нет перевода или он не проверен. Сайт назовёт эти блюда. Можно перейти к ним, отдать их ИИ или всё равно скачать.</p></details>
       <details><summary>Блюдо не попало в файл</summary><p>Проверьте галочку слева от блюда. В файл идут только отмеченные блюда. Если в приёме пищи нет ни одной галочки, для него файл не создаётся, и сайт напишет «Нет отмеченных блюд».</p></details>
-      <details><summary>ИИ-перевод не работает</summary><p>Сайт сам спрашивает у Google, какие модели Gemini доступны по вашему ключу, и берёт самые свежие, поэтому устаревшие версии ему не мешают. Если пишет «ключ не подходит», удалите ключ кнопкой «🔒 Ключ сохранён» и вставьте новый с aistudio.google.com. Если пишет «перегружены или исчерпан лимит», подождите несколько минут или переведите через Google.</p></details>
+      <details><summary>ИИ-перевод не работает</summary><p>Сайт сам спрашивает у Google, какие модели Gemini доступны по вашему ключу, и берёт самые свежие, поэтому устаревшие версии ему не мешают. Если на кнопке написано «Ключ ИИ общий», ключ задал разработчик, вводить свой не нужно. Если пишет «ключ не подходит», сообщите об этом разработчику, а свой ключ удалите кнопкой «🔒 Ключ сохранён» и вставьте новый с aistudio.google.com. Если пишет «перегружены или исчерпан лимит», подождите несколько минут или переведите через Google.</p></details>
       <details><summary>JPEG получается слишком высоким</summary><p>В блоке «Вид JPEG» задайте максимальную высоту. Если блюд много, картинка уменьшится целиком, и она поместится на экран.</p></details>
       <details><summary>Файл не загружается</summary><p>Подойдёт Excel-файл формата .xlsx или .xlsm в привычной структуре недельного меню. Файлы других форматов (например, .xls или .csv) сайт не принимает.</p></details>
-      <details><summary>Что уходит в интернет?</summary><p>Только названия блюд, когда вы нажимаете кнопки перевода (Google или ИИ). Сами файлы меню, галочки и правки остаются в вашем браузере.</p></details>
+      <details><summary>Что уходит в интернет?</summary><p>Только названия блюд и их переводы. В Google Translate они уходят по кнопке «Google», в ИИ (Gemini) — по кнопке «ИИ», при проверке словаря и сразу после загрузки файла, если введён ключ. Если вы вошли в общий словарь, на сервере Firebase хранятся переводы, а также журнал для разработчика: ваше имя, какую неделю и в каком виде скачали, название файла, правки словаря, число запросов к ИИ и сбои. Сами файлы меню и галочки остаются в вашем браузере.</p></details>
         </div>
 
         <div class="nw-sec">Есть вопросы или идеи?</div>
@@ -161,12 +164,21 @@
       <span class="hanko" aria-hidden="true"></span>
       <div>
         <h2>Что нового?</h2>
-        <p class="nw-ver">Версия 5.2 · Один стиль на всех сайтах</p>
+        <p class="nw-ver">Версия 5.3 · Общий словарь с проверкой ИИ</p>
       </div>
       <button class="modal-close" id="closeUpdate" aria-label="Закрыть">&times;</button>
     </div>
     <div class="modal-body">
-      <div class="nw-sec">Новое в версии 5.2</div>
+      <div class="nw-sec">Новое в версии 5.3</div>
+      <div class="nw-list">
+      <article class="nw-item is-new"><span class="nw-k" aria-hidden="true">✓</span><div><h3>Словарь заполняется сам<span class="nw-tag">Новое</span></h3><p>Загрузили меню — готовые переводы сразу в словаре. ИИ проверяет их смысл, исправляет ошибки и ставит верный перевод в карточки. Словарь начат заново, прежний можно скачать в Excel.</p></div></article>
+      <article class="nw-item is-new"><span class="nw-k" aria-hidden="true">⇄</span><div><h3>Один словарь на всех компьютерах<span class="nw-tag">Новое</span></h3><p>«Словарь» → «Войти». После входа переводы хранятся на сервере, а правки сразу видны на других компьютерах. Без входа сайт работает как раньше.</p></div></article>
+      <article class="nw-item is-new"><span class="nw-k" aria-hidden="true">◆</span><div><h3>Общий ключ ИИ и объявления<span class="nw-tag">Новое</span></h3><p>После входа ключ ИИ вводить не нужно: его один раз задаёт разработчик. Его объявления появляются вверху сайта. После входа сайт спросит имя: разработчик видит, кто скачал меню и что изменил в словаре.</p></div></article>
+      <article class="nw-item is-new"><span class="nw-k" aria-hidden="true">↺</span><div><h3>Видно всё, что изменилось<span class="nw-tag">Новое</span></h3><p>Кнопка «Что изменилось» показывает, что было, что стало и почему. Прежний перевод можно вернуть. Перевод, который проверили вы, ИИ не трогает.</p></div></article>
+      <article class="nw-item is-new"><span class="nw-k" aria-hidden="true">!</span><div><h3>Вопрос перед скачиванием<span class="nw-tag">Новое</span></h3><p>Если у отмеченных блюд нет перевода или он не проверен, сайт назовёт их до скачивания.</p></div></article>
+      <article class="nw-item is-new"><span class="nw-k" aria-hidden="true">⌫</span><div><h3>Порядок в словаре<span class="nw-tag">Новое</span></h3><p>Отметки, поиск пустых строк и похожих названий, «Удалить лишнее», «Вернуть удалённое» и копия в Excel. Повторы с другим регистром, точкой или порядком слов больше не появляются.</p></div></article>
+      </div>
+      <div class="nw-sec">Версия 5.2</div>
       <div class="nw-list">
       <article class="nw-item is-new"><span class="nw-k" aria-hidden="true">↔</span><div><h3>Общая строка сверху<span class="nw-tag">Новое</span></h3><p>Переход на «Главную», «Подсчёт заявок на питание» и «Проверку отчётов по питанию» в этой же вкладке браузера.</p></div></article>
       <article class="nw-item is-new"><span class="nw-k" aria-hidden="true">◐</span><div><h3>Три стиля на выбор<span class="nw-tag">Новое</span></h3><p>Строгий, Море и Аврора, светлая или тёмная тема. Выбор запоминается и действует на всех сайтах. У каждого стиля свои лёгкие эффекты, их можно выключить в списке стилей. Файлы Word и JPEG выглядят как прежде.</p></div></article>
@@ -226,16 +238,20 @@
 </main>
 
 <!-- ВАЖНО: Сначала script.js, затем script-translate.js -->
-<script src="script.js?v=2"></script>
-<script src="translater.js?v=2"></script>
-<script src="tools.js?v=2"></script>
-<script src="ui.js?v=2"></script>
-<script src="daydl.js?v=2"></script>
-<script src="help.js?v=2"></script>
-<script src="newyear.js?v=2"></script>
-<script src="wide.js?v=2"></script>
-<script src="session.js?v=2"></script>
-<script src="gulls.js?v=2"></script>
+<script src="journal.js?v=3"></script>
+<script src="dict-core.js?v=3"></script>
+<script src="script.js?v=3"></script>
+<script src="translater.js?v=3"></script>
+<script src="dict.js?v=3"></script>
+<script src="dict-cloud.js?v=3"></script>
+<script src="tools.js?v=3"></script>
+<script src="ui.js?v=3"></script>
+<script src="daydl.js?v=3"></script>
+<script src="help.js?v=3"></script>
+<script src="newyear.js?v=3"></script>
+<script src="wide.js?v=3"></script>
+<script src="session.js?v=3"></script>
+<script src="gulls.js?v=3"></script>
 
 </body>
 </html>

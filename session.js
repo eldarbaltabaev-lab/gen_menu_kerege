@@ -144,7 +144,7 @@
     const st = lsGet();
     if (!rec || !rec.buffer) { try { localStorage.removeItem(LS); } catch (err) { /* ignore */ } return; }
 
-    restoring = true;
+    restoring = window.menuRestoring = true;
     try {
       const file = new File([rec.buffer], rec.name || 'menu.xlsx', { type: rec.type || '', lastModified: rec.lastModified || Date.now() });
       const dt = new DataTransfer(); dt.items.add(file);
@@ -153,7 +153,7 @@
     } catch (err) { console.warn('session:', err); }
 
     const ok = await loaded(12000);
-    restoring = false;
+    restoring = window.menuRestoring = false;
     if (!ok) {
       try { await kvDel('file'); localStorage.removeItem(LS); } catch (err) { /* ignore */ }
       say('Не удалось восстановить сохранённый сеанс. Загрузите файл заново.', true);
@@ -177,6 +177,7 @@
     }
     paint();
     say('Сеанс восстановлен: ' + meta.name);
+    document.dispatchEvent(new CustomEvent('menu:restored'));
   }
 
   /* ---------------- завершение сеанса ---------------- */
@@ -195,6 +196,7 @@
     input.disabled = false; input.value = '';
     paint();
     say('Сеанс завершён. Можно загрузить другой файл.');
+    document.dispatchEvent(new CustomEvent('menu:closed'));
   }
   $('#sessEnd').addEventListener('click', end);
 
