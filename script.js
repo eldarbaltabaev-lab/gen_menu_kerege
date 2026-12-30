@@ -122,7 +122,7 @@ const ruKey = (d,it) => "rn@" + (d.w && d.w.num) + ":" + (it.isCustom ? "c" + it
 // Русское название с учётом вашей правки в этой карточке
 function effectiveRu(d,it,origRu){
   const o = window.overrides[ruKey(d,it)];
-  return clean(o !== undefined ? o : origRu);
+  return o !== undefined ? clean(o) : window.DICT.right(origRu);      // опечатку, которую уже исправляли, меняем сразу
 }
 
 // Что написано в файле меню
@@ -133,7 +133,7 @@ function texts(d,it){
   const origRu = fileText(d,it,"ru");
   const ru = effectiveRu(d,it,origRu);
   // Название исправлено вручную: переводы из Excel относились к старому названию и уже не подходят
-  const renamed = ru !== clean(origRu);
+  const renamed = ru !== clean(origRu) && ru !== window.DICT.right(origRu);
 
   // Перевод вместе с отметкой: { v — текст, s — 'n' не проверен, 'a' проверил ИИ, 'h' проверили вы, … }
   const cell=(lang)=>{
@@ -141,7 +141,7 @@ function texts(d,it){
     const o = window.overrides[lang + "|" + ru];
     if(o!==undefined) return {v:o,s:o?"h":"n",o:"hand"};
     const file = renamed ? "" : fileText(d,it,lang);
-    // 2. Словарь. Если он отличается от файла только регистром или пробелами, оставляем как в файле
+    // 2. Словарь, а для нового блюда — «Ждут проверки». Если он отличается от файла только регистром или пробелами, оставляем как в файле
     const c = ru && window.DICT.cell(ru,lang);
     if(c && c.v) return Object.assign({},c,{v:window.DictCore.same(c.v,file)?file:c.v});
     // 3. Иначе то, что написано в Excel. У переименованного блюда пусто: перевод пойдёт вместе с остальными
@@ -160,7 +160,11 @@ window.ensureSel = ensureSel; window.fmt = fmt; window.wday = wday; window.fileT
 
 // Пометка поля: dup — перевода нет, unv — перевод не проверен, aifix — ошибку исправил ИИ
 function markInp(e,lang,c,ru){
-  if(lang==="ru")return;
+  if(lang==="ru"){                                              // c — название из файла: исправленную опечатку показываем в подсказке
+    const fix=window.DictCore.keyOf(c)!==window.DictCore.keyOf(ru)&&window.DICT.right(c)===ru;
+    e.classList.toggle("aifix",fix); if(fix)e.title="Исправлена опечатка. В файле: «"+c+"»";else e.removeAttribute("title");
+    return;
+  }
   const miss=window.DictCore.missing(lang,c,ru), unv=!miss&&c.s==="n", fix=!miss&&!!c.was;
   e.classList.toggle("dup",miss); e.classList.toggle("unv",unv); e.classList.toggle("aifix",fix);
   const t=miss?"Перевода нет":unv?"Перевод не проверен":fix?"Исправил ИИ. Было: «"+c.was+"»"+(c.why?". "+c.why:""):"";
@@ -177,7 +181,7 @@ function refreshCards(origRu){
     ["ru","kk","en"].forEach(lang=>{
       const e=row._inp[lang]; if(!e)return;
       if(document.activeElement!==e&&e.value!==(t[lang]||"")) e.value=t[lang]||"";
-      markInp(e,lang,t.cell[lang],t.ru);
+      markInp(e,lang,lang==="ru"?row.dataset.orig:t.cell[lang],t.ru);
     });
   });
 }
@@ -188,7 +192,8 @@ function announceRename(row){
   if(eff===clean(orig)){say("Название как в файле: «"+eff+"».");return;}
   if(!eff){say("Название пустое.",true);return;}
   const kk=window.DICT.value(eff,"kk"), en=window.DICT.value(eff,"en");
-  if(kk&&en)say("«"+eff+"»: перевод найден в словаре.");
+  const raw=["kk","en"].some(l=>(window.DICT.cell(eff,l)||{}).s==="n");
+  if(kk&&en)say("«"+eff+"»: перевод найден"+(raw?", но ещё не проверен.":" в словаре."));
   else if(kk||en)say("«"+eff+"»: в словаре есть только "+(kk?"казахский":"английский")+". Остальное переведётся кнопкой «Google» или «ИИ».");
   else say("«"+eff+"»: в словаре нет. Нажмите «Google» или «ИИ», блюдо переведётся вместе с остальными.");
 }
@@ -216,7 +221,7 @@ function createItemRow(dayObj,day,mealKey,it){
   const addEdit=(cls,lang)=>{
     const e=document.createElement("input");
     e.type="text";e.className=cls;e.value=t[lang]||"";e.placeholder="—";
-    markInp(e,lang,t.cell[lang],t.ru);
+    markInp(e,lang,lang==="ru"?origRu:t.cell[lang],t.ru);
 
     e.onclick=ev=>ev.stopPropagation();
     e.oninput=()=>{
@@ -225,7 +230,7 @@ function createItemRow(dayObj,day,mealKey,it){
       const eff=effectiveRu(dayObj,it,origRu);
       const key=lang==="ru"?ruKey(dayObj,it):lang+"|"+eff;      // название: только эта карточка; перевод: общий по русскому тексту
 
-      if(lang==="ru"&&v===clean(origRu)) delete window.overrides[key];
+      if(lang==="ru"&&v===window.DICT.right(origRu)) delete window.overrides[key];
       else window.overrides[key]=v;
       saveOverrides();                                          // чтобы правки не слетали после F5
 

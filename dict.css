@@ -11,6 +11,7 @@
 @keyframes dcPulse { to { opacity: .25; } }
 .dc-text { flex: 1; min-width: 200px; font-weight: 600; font-size: 14px; line-height: 1.45; }
 .dc-bar .tl-btn, .dc-tools .tl-btn, .dc-tab .tl-btn, .dc-more .tl-btn { padding: 8px 13px; border-radius: 8px; white-space: nowrap; }
+#dictModal.dc-names thead { display: none; }
 .tl-btn.dc-hot { border-color: var(--neon); color: var(--neon); }
 .tl-btn:disabled { opacity: .45; cursor: default; }
 
@@ -32,7 +33,7 @@ html.gated #gate { display: grid; } html.gated body { overflow: hidden; } html.g
 .gt svg { width: 28px; height: 28px; margin: 0 auto 4px; padding: 12px; border-radius: 10px; background: var(--btn); color: var(--on-btn); box-sizing: content-box; }
 .gt h2 { margin: 0; font-size: 25px; } .gt p { margin: 0 0 4px; color: var(--mute); font-size: 15px; line-height: 1.5; } .gt .btn { width: 100%; min-height: 48px; margin: 0; font-size: 16px; }
 .gt input { width: 100%; box-sizing: border-box; padding: 12px 13px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--input-bg); color: var(--ink); font: inherit; font-size: 16px; } .gt input:focus { outline: none; border-color: var(--neon); box-shadow: 0 0 0 3px var(--ring); }
-.gt [hidden] { display: none; } .gt .gt-err { min-height: 1.4em; margin: 0; color: var(--warn); font-size: 14.5px; font-weight: 600; }
+.gt [hidden] { display: none; } .gt input[name=code] { text-align: center; font-size: 22px; letter-spacing: .2em; } .gt-back { align-self: center; padding: 8px 14px; } .gt .gt-err { min-height: 1.4em; margin: 0; color: var(--warn); font-size: 14.5px; font-weight: 600; }
 .dc-annc.bad { border-left-color: var(--neon-3); } .dc-annc [hidden], .dc-tools [hidden] { display: none; } .dc-tools .dc-bar { margin: 0; }
 .dc-annc { display: flex; align-items: center; gap: 14px; margin: 0 0 16px; padding: 13px 16px; border: 1px solid var(--line-strong); border-left: 4px solid var(--neon); border-radius: 8px; background: var(--paper); } .dc-annc[hidden] { display: none; }
 .dc-annc div { flex: 1; min-width: 0; } .dc-annc b { display: block; font-size: 13px; color: var(--mute); } .dc-annc span { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; } .dc-annc .tl-btn { padding: 8px 14px; border-radius: 8px; }

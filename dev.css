@@ -19,6 +19,10 @@
 .dv-edit ul { list-style: none; margin: 0; padding: 0; } .dv-edit li { display: flex; align-items: center; gap: 12px; min-height: 38px; font-size: 14px; } .dv-edit li span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .dv-edit s { color: var(--mute); } .dv-edit summary { padding: 6px 0; cursor: pointer; color: var(--neon); font-weight: 600; font-size: 13.5px; }
 .dv-form { align-items: flex-end; } .dv-form label { flex: 1 1 220px; display: grid; gap: 5px; font-size: 13px; font-weight: 600; }
 .dv-note { display: grid; gap: 12px; } .dv-note textarea { width: 100%; box-sizing: border-box; padding: 11px 13px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; resize: vertical; } .dv-note textarea:focus { outline: none; border-color: var(--neon); box-shadow: 0 0 0 3px var(--ring); }
+.dv-pair { display: flex; flex-wrap: wrap; gap: 26px; align-items: flex-start; } .dv-pair > div:last-child { flex: 1 1 320px; min-width: 0; } .dv-qr { flex: 0 0 240px; padding: 6px; border-radius: 10px; background: #fff; } .dv-qr svg { display: block; width: 100%; height: auto; }
+.dv-pair ol, .dv-steps { display: grid; gap: 10px; margin: 0 0 18px; padding-left: 22px; line-height: 1.5; } .dv-pair code { display: inline-block; margin-top: 4px; font-size: 15px; letter-spacing: .04em; overflow-wrap: anywhere; user-select: all; }
+.dv-steps pre { max-height: 150px; margin: 10px 0 0; padding: 12px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--input-bg); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; } .dv-steps a { color: var(--neon); }
+#devPanel .dc-err { flex: 1 0 100%; margin: 0; color: var(--warn); font-size: 14px; font-weight: 600; } .dc-line.dv-ok { border-left-color: var(--neon-2); }
 @media (max-width: 768px) {
   .dv-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
   #devPanel .dv-again { margin-left: 0; } .dv-card b { font-size: 22px; } .dv-cards { grid-template-columns: 1fr 1fr; gap: 9px; } .dv-form label { flex-basis: 100%; }
