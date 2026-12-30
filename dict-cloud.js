@@ -13,7 +13,7 @@
 
    Остальные коллекции:
      set    — общие настройки: ai (ключ и лимит ИИ), note (объявление). Меняет только разработчик
-     menus, fails, usage — журнал (journal.js), edits — правки словаря: было, стало, кто
+     menus, fails, usage — журнал и история действий (journal.js), edits — правки словаря: было, стало, кто
      copies, parts — копии словаря, одна в день: описание и содержимое частями
    ===================================================================== */
 window.dictCloud = (() => {
@@ -105,9 +105,9 @@ window.dictCloud = (() => {
   function go() {
     if (!cloud || !ready || stuck) return;
     pass();
-    const start = first; state = 'on'; step(); if (stuck) return; set('on');
+    const start = first, hand = byHand; state = 'on'; step(); if (stuck) return; set('on');
     if (!start) { window.journal.flush(); return; }                               // связь вернулась: досылаем журнал
-    window.journal.connect(sendLog); copyToday();
+    window.journal.connect(sendLog, () => sign().who); window.journal.came(hand); copyToday();
     if (role === 'dev') loadPanel();
   }
   function fail(e, why) {
@@ -182,7 +182,8 @@ window.dictCloud = (() => {
   async function sendLog(rows, use) {
     if (state !== 'on') throw new Error('нет связи');
     const b = S.writeBatch(db), me = sign();
-    rows.forEach((x) => b.set(S.doc(db, x.col, x.id), Object.assign({}, x.x, me))); use.forEach((x) => b.set(S.doc(db, 'usage', x.id), Object.assign({}, x.x, me)));
+    rows.forEach((x) => b.set(S.doc(db, x.col, x.id), Object.assign({}, x.x, me, x.x.who ? { who: x.x.who } : {})));      // имя — чьё было в момент действия
+    use.forEach((x) => b.set(S.doc(db, 'usage', x.id), Object.assign({}, x.x, me)));
     await b.commit();
   }
 
@@ -289,7 +290,14 @@ window.dictCloud = (() => {
   const dock = document.querySelector('nav.dock'), mk = (id, html, f) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn alt'; b.id = id; b.hidden = true; b.innerHTML = html; b.onclick = f; dock.append(b); return b; };
   const icon = (d) => '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
   const who$ = mk('whoBtn', 'Вы' + icon('<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>'), () => askName()); who$.classList.add('dc-who');
-  const out$ = mk('outBtn', icon('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>') + '<span>Выйти</span>', () => { if (state !== 'lost' || confirm('Сейчас нет связи с сервером. Если выйти, общий ключ ИИ из этого браузера удалится, а войти снова получится, только когда связь появится.\n\nВсё равно выйти?')) bye(); }); out$.title = 'Выйти на этом компьютере';
+  const out$ = mk('outBtn', icon('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>') + '<span>Выйти</span>', () => { if (state !== 'lost' || confirm('Сейчас нет связи с сервером. Если выйти, общий ключ ИИ из этого браузера удалится, а войти снова получится, только когда связь появится.\n\nВсё равно выйти?')) goOut(); }); out$.title = 'Выйти на этом компьютере';
+
+  /* Выход попадает в историю: ждём, пока запись уйдёт, но не дольше полутора секунд. Не ушла — отправится при следующем входе */
+  async function goOut() {
+    out$.disabled = true; window.journal.act('out');
+    if (state === 'on') await Promise.race([window.journal.flush().then(window.journal.flush), new Promise((ok) => setTimeout(ok, 1500))]);
+    try { await bye(); } finally { out$.disabled = false; }
+  }
 
   /* ---------- сообщение под шапкой: только когда что-то не так ---------- */
   const warn$ = document.createElement('div'); warn$.className = 'dc-annc bad'; warn$.id = 'cloudNote'; warn$.hidden = true; warn$.setAttribute('role', 'status');
@@ -328,11 +336,12 @@ window.dictCloud = (() => {
     const m = window.menuDict.modal('dcName', 'Как вас зовут?'), body = m.querySelector('.modal-body');
     if (must) m.dataset.must = '1'; else delete m.dataset.must;
     m.querySelector('.modal-close').hidden = !!must;
-    body.innerHTML = '<p class="dc-note">' + (must ? 'Вход общий, поэтому введите своё имя, и сайт загрузит словарь.' : 'Имя запоминается на этом компьютере.') + ' Разработчик сайта видит имя рядом со скачанными меню, правками словаря и сбоями.</p><form class="dc-add"><input name="who" maxlength="40" placeholder="Ваше имя" autocomplete="name" aria-label="Ваше имя"><button class="tl-btn dc-hot">' + (must ? 'Продолжить' : 'Сохранить') + '</button>' + (must ? '<button type="button" class="tl-btn">Выйти</button>' : '') + '</form>';
+    body.innerHTML = '<p class="dc-note">' + (must ? 'Вход общий, поэтому введите своё имя, и сайт загрузит словарь.' : 'Имя запоминается на этом компьютере.') + ' Разработчик сайта видит историю: кто, что и когда сделал на сайте. В ней вход и выход, загруженные файлы, скачанные меню, правки словаря и сбои.</p><form class="dc-add"><input name="who" maxlength="40" placeholder="Ваше имя" autocomplete="name" aria-label="Ваше имя"><button class="tl-btn dc-hot">' + (must ? 'Продолжить' : 'Сохранить') + '</button>' + (must ? '<button type="button" class="tl-btn">Выйти</button>' : '') + '</form>';
     const f = body.querySelector('form'), out = body.querySelector('[type=button]'); f.who.value = window.journal.who();
     f.onsubmit = (e) => {
       e.preventDefault(); if (!f.who.value.trim()) { f.who.focus(); return; }
-      window.journal.setWho(f.who.value); put(ASK, null);
+      const was = window.journal.who(); window.journal.setWho(f.who.value); put(ASK, null);
+      if (!must && was !== window.journal.who()) window.journal.act('name', was ? 'было «' + was + '»' : '');
       if (must) nameOver(); else { window.menuDict.shut(m); show(); window.say('Имя сохранено: ' + window.journal.who() + '.'); }
     };
     if (out) out.onclick = () => bye();

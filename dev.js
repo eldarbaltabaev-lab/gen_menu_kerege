@@ -10,7 +10,7 @@ window.devPanel = (() => {
   const p2 = (n) => String(n).padStart(2, '0'), when = (t) => { const d = new Date(t); return p2(d.getDate()) + '.' + p2(d.getMonth() + 1) + '.' + d.getFullYear() + ', ' + p2(d.getHours()) + ':' + p2(d.getMinutes()); };
   const many = (n, one, few, lot) => (n % 10 === 1 && n % 100 !== 11 ? one : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? few : lot);
   const dm = (s) => s.slice(8, 10) + '.' + s.slice(5, 7), who = (x) => x.who || x.by || 'без имени', big = (n) => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+$)/g, '\u202f');
-  const TABS = [['sum', 'Сводка'], ['menus', 'Меню'], ['edits', 'Правки словаря'], ['ai', 'ИИ'], ['copies', 'Копии'], ['fails', 'Сбои'], ['note', 'Объявление'], ['phone', 'Вход']];
+  const TABS = [['sum', 'Сводка'], ['hist', 'История'], ['menus', 'Меню'], ['edits', 'Правки словаря'], ['ai', 'ИИ'], ['copies', 'Копии'], ['fails', 'Сбои'], ['note', 'Объявление'], ['phone', 'Вход']];
   let tab = 'sum', data = null, trouble = '', person = '', word = '', more = 60, box = null;
 
   /* ---------- данные с сервера ---------- */
@@ -18,16 +18,16 @@ window.devPanel = (() => {
     const { S, db } = api(), last = (col, n) => S.getDocs(S.query(S.collection(db, col), S.orderBy('at', 'desc'), S.limit(n))).then((r) => r.docs.map((d) => Object.assign({}, d.data(), { id: d.id })));
     const [menus, edits, fails, usage, copies, total] = await Promise.all([
       last('menus', 500), last('edits', more), last('fails', 100), S.getDocs(S.query(S.collection(db, 'usage'), S.where('day', '>=', J.day(Date.now() - 30 * DAY)))).then((r) => r.docs.map((d) => d.data())),
-      last('copies', 200), S.getCountFromServer(S.collection(db, 'menus')).then((r) => r.data().count)]);
+      last('copies', 200), S.getCountFromServer(S.query(S.collection(db, 'menus'), S.orderBy('at'))).then((r) => r.data().count)]);
     data = { menus, edits, fails, usage, copies: copies.slice(0, KEEP), total, at: Date.now() };
     if (copies.length > KEEP) drop(copies.slice(KEEP)).catch((e) => console.warn('старые копии:', e));
   }
   async function wipe(refs) { const { S, db } = api(); for (let i = 0; i < refs.length; i += 100) { const b = S.writeBatch(db); refs.slice(i, i + 100).forEach(([c, id]) => b.delete(S.doc(db, c, id))); await b.commit(); } }
   const drop = (list) => wipe(list.flatMap((x) => [['copies', x.id], ...Array.from({ length: x.parts || 0 }, (_, i) => ['parts', x.id + '~' + i])]));
   async function refresh() {
-    trouble = ''; draw();
+    trouble = ''; if (tab === 'hist') watch(); draw();
     try { await load(); } catch (e) { console.error(e); trouble = e.code === 'permission-denied' ? 'сервер не открыл журнал: проверьте правила Firestore' : 'не удалось загрузить: ' + (e.code || e.message); }
-    if (tab === 'phone' && box && data) $('.dv-again', box).textContent = 'Обновить'; else draw();      // на вкладке «Вход» могут уже печатать пароль: не стираем
+    if ((tab === 'phone' || tab === 'hist') && box && data) $('.dv-again', box).textContent = 'Обновить'; else draw();      // на вкладке «Вход» могут уже печатать пароль: не стираем. История обновляется сама
   }
 
   /* ---------- расход ИИ ---------- */
@@ -56,7 +56,58 @@ window.devPanel = (() => {
   const card = (name, value, sub) => `<div class="dv-card"><span>${name}</span><b>${value}</b><small>${sub}</small></div>`;
   const weekOf = (m) => esc(m.from + ' – ' + m.to);
 
+  /* ---------- история: кто, что и когда сделал ----------
+     Лента собирается из четырёх списков: действия, скачанные меню, правки словаря, сбои. Новое появляется само, пока вкладка открыта.
+     Каждый список загружен до своей границы, поэтому показываем только время, за которое есть все четыре: пропусков в ленте нет. */
+  const ACT = { in: ['come', 'Вход на сайт'], open: ['come', 'Сайт открыт'], out: ['come', 'Выход'], file: ['menu', 'Загружен файл'], close: ['menu', 'Сеанс завершён'], check: ['dict', 'Запущена проверка ИИ'], xls: ['dict', 'Словарь скачан в Excel'], copy: ['dict', 'Сделана копия словаря'], back: ['dict', 'Словарь возвращён из копии'],
+    name: ['set', 'Имя изменено'], key: ['set', 'Ключ ИИ'], note: ['set', 'Объявление'], nofails: ['set', 'Список сбоев очищен'], phone: ['set', 'Вход по коду'] };
+  const KINDS = [['', 'Все действия'], ['come', 'Входы и выходы'], ['menu', 'Файлы и меню'], ['dict', 'Словарь'], ['set', 'Настройки'], ['fail', 'Сбои']], LISTS = [['menus', 't'], ['menus', 'at'], ['edits', 'at'], ['fails', 'at']];
+  let hist = null, hbad = '', hday = '', hkind = '', hwho = '', hmany = 150, hstop = [], hturn = 0;
+  const unwatch = () => { hturn++; hstop.forEach((f) => f()); hstop = []; };
+  function watch() {
+    unwatch(); hist = null; hbad = ''; const { S, db } = api(), my = hturn, src = LISTS.map(() => null), d = hday ? new Date(hday + 'T00:00') : null, from = d && d.getTime(), to = d && d.setDate(d.getDate() + 1);
+    hstop = LISTS.map(([col, f], i) => S.onSnapshot(S.query(S.collection(db, col), ...(d ? [S.where(f, '>=', from), S.where(f, '<', to)] : []), S.orderBy(f, 'desc'), S.limit(hmany)), { includeMetadataChanges: true }, (snap) => {
+      if (my !== hturn) return; if (document.getElementById('devPanel').classList.contains('hide')) { unwatch(); return; }      // панель закрыли: больше не слушаем
+      if (snap.metadata.fromCache) return;
+      src[i] = snap.docs.map((x) => step(i, x.data())).filter((x) => x.t > 0); src[i].full = snap.size === hmany; if (src.some((x) => !x)) return;
+      const cut = Math.max(0, ...src.map((a) => (a.full && a.length ? a[a.length - 1].t : 0)));
+      hist = { rows: src.flat().filter((x) => x.t >= cut).sort((a, b) => b.t - a.t), cut }; paintHist();
+    }, (e) => { if (my !== hturn) return; console.error(e); unwatch(); hbad = e.code === 'permission-denied' ? 'сервер не открыл журнал, проверьте правила Firestore' : 'сервер ответил ошибкой: ' + (e.code || e.message); paintHist(); }));
+  }
+  /* строка ленты: k — вид, what — что сделано, sub — подробности */
+  function step(i, x) {
+    const r = { t: Number(x[LISTS[i][1]]) || 0, who: String(who(x)) };
+    if (i === 0) { const a = Object.hasOwn(ACT, x.act) ? ACT[x.act] : ['set', String(x.act)]; return Object.assign(r, { k: a[0], what: a[1], sub: String(x.d || '') }); }
+    if (i === 1) return Object.assign(r, { k: 'menu', what: 'Скачано меню: ' + x.what + ', ' + x.fmt, sub: x.from + ' – ' + x.to + ', блюд: ' + x.n + (x.miss ? ', без перевода: ' + x.miss : '') + (x.wait ? ', не проверено: ' + x.wait : '') });
+    if (i === 3) return Object.assign(r, { k: 'fail', what: 'Сбой: ' + x.where, sub: String(x.text || '') });
+    const it = x.items || [], g = { hand: [], typo: [], del: [], ai: [], add: [] }; it.forEach((y) => g[y.to ? 'typo' : y.del ? 'del' : y.s === 'h' ? 'hand' : y.why ? 'ai' : 'add'].push(y));
+    const names = (a) => { const u = [...new Set(a.map((y) => y.to ? y.ru + ' → ' + y.to : y.ru))]; return u.slice(0, 4).join(', ') + (u.length > 4 ? ' и ещё ' + (u.length - 4) : ''); };
+    const one = (y) => y.ru + ' (' + (NAME[y.l] || '') + '): ' + (y.was ? y.was + ' → ' : '') + (y.now || 'убрано');
+    const say = [['hand', 'Перевод изменён вручную', (a) => a.slice(0, 3).map(one).join('; ') + (a.length > 3 ? ' и ещё ' + (a.length - 3) : '')], ['del', 'Удалено из словаря', names], ['typo', 'Исправлена опечатка', names], ['ai', 'ИИ исправил перевод', names], ['add', 'Новое в словаре', names]].filter(([n]) => g[n].length);
+    return Object.assign(r, { k: 'dict', what: say.map(([, s]) => s).join(', ').replace(/, ([А-Я])(?=[а-я])/g, (m, c) => ', ' + c.toLowerCase()) || 'Переводы проверены: ' + (x.ok || 0), sub: say.map(([n, , f]) => f(g[n])).join('; ') });
+  }
+  const hm = (t) => { const d = new Date(t); return p2(d.getHours()) + ':' + p2(d.getMinutes()); }, dayName = (t) => {
+    const d = new Date(t), a = new Date(), s = d.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long', year: d.getFullYear() === a.getFullYear() ? undefined : 'numeric' }); a.setHours(0, 0, 0, 0);
+    const b = new Date(a); b.setDate(b.getDate() - 1); return t >= a.getTime() ? 'Сегодня, ' + s : t >= b.getTime() ? 'Вчера, ' + s : s[0].toUpperCase() + s.slice(1);
+  };
+  function histList() {
+    if (hbad) return `<div class="dc-line bad"><b>История: ${esc(hbad)}</b></div>`; if (!hist) return '<p class="dc-note">Загружаю историю…</p>';
+    const list = hist.rows.filter((r) => (!hkind || r.k === hkind) && (!hwho || r.who === hwho)); let day = '', html = '';
+    list.forEach((r) => { const d = dayName(r.t); if (d !== day) { html += (day ? '</ul>' : '') + `<h4>${esc(d)}</h4><ul>`; day = d; } html += `<li class="${r.k}"><time title="${when(r.t)}:${p2(new Date(r.t).getSeconds())}">${hm(r.t)}</time><b>${esc(r.who)}</b><span>${esc(r.what)}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span></li>`; });
+    return (html ? html + '</ul>' : '<p class="dc-note">' + (hkind || hwho || hday ? 'По этому выбору действий нет.' : 'Действий пока нет.') + '</p>') + (hist.cut ? `<p class="dc-note">Показано с ${when(hist.cut)}.</p><div class="dc-more"><button type="button" class="tl-btn" data-a="older">Показать раньше</button></div>` : '');
+  }
+  /* поля отбора не перерисовываем: их могут как раз менять */
+  function paintHist() {
+    const at = box && $('#dvHist', box), s = box && $('#dvWho', box); if (!at) return;
+    const names = [...new Set([...(hist ? hist.rows.map((r) => r.who) : []), ...(hwho ? [hwho] : [])])].sort((a, b) => a.localeCompare(b)), html = '<option value="">Все</option>' + names.map((n) => `<option${n === hwho ? ' selected' : ''}>${esc(n)}</option>`).join('');
+    if (s.innerHTML !== html) s.innerHTML = html; at.innerHTML = histList(); $('[data-a="allday"]', box).hidden = !hday;
+  }
+
   const VIEW = {
+    hist() {
+      setTimeout(paintHist, 0);
+      return `<div class="dc-add dv-form dv-filt"><label>День<input type="date" id="dvDay" value="${hday}" max="${api().today()}"></label><label>Что<select id="dvKind">${KINDS.map(([k, n]) => `<option value="${k}"${k === hkind ? ' selected' : ''}>${n}</option>`).join('')}</select></label><label>Кто<select id="dvWho"></select></label><button type="button" class="tl-btn" data-a="allday" hidden>Все дни</button></div><div id="dvHist" class="dv-hist"></div>`;
+    },
     sum() {
       const s = spend(), now = new Date(), month = data.menus.filter((m) => { const d = new Date(m.at); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); }), L = data.menus[0];
       const uniq = (a) => new Set(a.map((m) => m.from)).size, is = D.issues(), recent = data.fails.filter((f) => f.at > Date.now() - 7 * DAY), ed = data.edits.filter((e) => e.at > Date.now() - 7 * DAY);
@@ -173,7 +224,7 @@ if echo "$A" | grep -q totpProviderConfig && echo "$B" | grep -q '"localId"'; th
   function draw() {
     if (!box) return;
     box.innerHTML = '<div class="dv-tabs" role="tablist">' + TABS.map(([k, n]) => `<button type="button" role="tab" aria-selected="${k === tab}" class="tl-chip${k === tab ? ' on' : ''}" data-tab="${k}">${n}</button>`).join('') + `<button type="button" class="tl-btn dv-again" data-a="again">${data ? 'Обновить' : 'Загружаю…'}</button></div>` +
-      (trouble ? `<div class="dc-line bad"><b>Панель: ${esc(trouble)}</b></div>` : '') + (data || tab === 'phone' ? `<div class="dv-body">${VIEW[tab]()}</div>` : trouble ? '' : '<p class="dc-note">Загружаю данные…</p>');
+      (trouble ? `<div class="dc-line bad"><b>Панель: ${esc(trouble)}</b></div>` : '') + (data || tab === 'phone' || tab === 'hist' ? `<div class="dv-body">${VIEW[tab]()}</div>` : trouble ? '' : '<p class="dc-note">Загружаю данные…</p>');
   }
   const save = async (id, x) => { const { S, db, sign } = api(); await S.setDoc(S.doc(db, 'set', id), Object.assign({}, x, { at: Date.now() }, sign())); };
   const settle = () => new Promise((r) => setTimeout(r, 300));                     // настройки приходят обратно через подписку
@@ -181,37 +232,39 @@ if echo "$A" | grep -q totpProviderConfig && echo "$B" | grep -q '"localId"'; th
 
   async function click(e) {
     const b = e.target.closest('button'); if (!b) return; const s = b.dataset;
-    if (s.tab) { tab = s.tab; pmsg = ''; draw(); } else if ('p' in s) { person = s.p; draw(); }
+    if (s.tab) { tab = s.tab; pmsg = ''; if (tab === 'hist') watch(); else unwatch(); draw(); } else if ('p' in s) { person = s.p; draw(); }
     else if (s.r) { const [i, j] = s.r.split('.'); revert(data.edits[i].items[j]); $('#dvEdits', box).innerHTML = editList(); }
     else if (s.xls) act(async () => { const { c, rows } = await copyRows(s.xls); M.excel(rows.sort((x, y) => x.ru.localeCompare(y.ru)).map((x) => [x.ru, x.kk ? x.kk.v : '', x.en ? x.en.v : '', M.mark(x)[1]]), 'Копия_словаря_от_' + c.id.slice(0, 10)); });
     else if (s.back) act(async () => {
       const { c, rows } = await copyRows(s.back), d = D.compare(rows);
       if (!d.add && !d.edit && !d.del) { window.say('Словарь и так совпадает с этой копией.'); return; }
       if (!confirm('Вернуть словарь на ' + when(c.at) + '?\n\nПоявится блюд: ' + d.add + '\nИзменится: ' + d.edit + '\nУдалится: ' + d.del + '\n\nЭто увидят все, кто работает в общем словаре.')) return;
-      await api().saveCopy(api().today() + '_' + p2(new Date().getHours()) + p2(new Date().getMinutes()) + p2(new Date().getSeconds())); D.replace(d.to); await load(); window.say('Словарь возвращён на ' + when(c.at) + '. Перед этим сделана копия.');
+      await api().saveCopy(api().today() + '_' + p2(new Date().getHours()) + p2(new Date().getMinutes()) + p2(new Date().getSeconds())); D.replace(d.to); J.act('back', 'на ' + when(c.at)); await load(); window.say('Словарь возвращён на ' + when(c.at) + '. Перед этим сделана копия.');
     });
+    else if (s.a === 'older') { hmany += 300; watch(); } else if (s.a === 'allday') { hday = $('#dvDay', box).value = ''; hmany = 150; watch(); paintHist(); }
     else if (s.a === 'nopair') { pair = null; pmsg = ''; draw(); }
     else if (s.a === 'cmd') navigator.clipboard.writeText(command()).then(() => window.say('Команда скопирована.'), () => window.say('Не скопировалось: выделите текст команды вручную.', true));
     else if (s.a === 'again') refresh(); else if (s.a === 'more') { more += 100; refresh(); }
-    else if (s.a === 'copy') act(async () => { const d = new Date(); await api().saveCopy(api().today() + '_' + p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds())); await load(); }, 'Копия словаря сделана.');
-    else if (s.a === 'nofails') { if (confirm('Удалить из журнала все сбои? Вернуть их будет нельзя.')) act(async () => { const { S, db } = api(), all = await S.getDocs(S.collection(db, 'fails')); await wipe(all.docs.map((d) => ['fails', d.id])); await load(); }, 'Список сбоев очищен.'); }
-    else if (s.a === 'nonote') act(() => save('note', { text: '' }), 'Объявление убрано.');
-    else if (s.a === 'nokey') { if (confirm('Убрать общий ключ ИИ? На других компьютерах ИИ перестанет работать, пока вы не зададите новый. Где сейчас нет связи с сервером, ключ исчезнет, когда она появится.')) act(() => save('ai', { key: '', limit: Number((api().shared.ai || {}).limit) || 0 }), 'Общий ключ убран.'); }
+    else if (s.a === 'copy') act(async () => { const d = new Date(); await api().saveCopy(api().today() + '_' + p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds())); J.act('copy', M.dishes(D.size())); await load(); }, 'Копия словаря сделана.');
+    else if (s.a === 'nofails') { if (confirm('Удалить из журнала все сбои? Вернуть их будет нельзя.')) act(async () => { const { S, db } = api(), all = await S.getDocs(S.collection(db, 'fails')); await wipe(all.docs.map((d) => ['fails', d.id])); J.act('nofails', 'записей: ' + all.size); await load(); }, 'Список сбоев очищен.'); }
+    else if (s.a === 'nonote') act(async () => { await save('note', { text: '' }); J.act('note', 'убрано'); }, 'Объявление убрано.');
+    else if (s.a === 'nokey') { if (confirm('Убрать общий ключ ИИ? На других компьютерах ИИ перестанет работать, пока вы не зададите новый. Где сейчас нет связи с сервером, ключ исчезнет, когда она появится.')) act(async () => { await save('ai', { key: '', limit: Number((api().shared.ai || {}).limit) || 0 }); J.act('key', 'общий ключ убран'); }, 'Общий ключ убран.'); }
   }
   function submit(e) {
     e.preventDefault(); const f = e.target, code = f.code ? f.code.value.replace(/\D/g, '') : '';
     if (f.code && code.length !== 6) { pmsg = 'Код состоит из 6 цифр.'; draw(); return; }
     if (f.id === 'dvPhone') connect(f.pass.value);
-    if (f.id === 'dvPair') turn(async () => { await pair.done(code); pair = null; window.say('Телефон подключён. Со следующего входа сайт спросит код.'); });
-    if (f.id === 'dvOff') { const pw = f.pass.value; if (confirm('Отключить вход по коду? Для входа снова хватит одного пароля.')) turn(async () => { await P().off(pw, code); window.say('Телефон отключён.'); }); }
-    if (f.id === 'dvNote') { const t = f.text.value.trim(); if (!t) { window.say('Напишите текст объявления.', true); return; } act(() => save('note', { text: t }), 'Объявление показано всем.'); }
-    if (f.id === 'dvKey') { const old = api().shared.ai || {}; act(() => save('ai', { key: f.key.value.trim() || old.key || '', limit: Math.max(0, Math.round(Number(f.limit.value) || 0)) }), 'Настройки ИИ сохранены для всех компьютеров.'); }
+    if (f.id === 'dvPair') turn(async () => { await pair.done(code); pair = null; J.act('phone', 'телефон подключён'); window.say('Телефон подключён. Со следующего входа сайт спросит код.'); });
+    if (f.id === 'dvOff') { const pw = f.pass.value; if (confirm('Отключить вход по коду? Для входа снова хватит одного пароля.')) turn(async () => { await P().off(pw, code); J.act('phone', 'телефон отключён'); window.say('Телефон отключён.'); }); }
+    if (f.id === 'dvNote') { const t = f.text.value.trim(); if (!t) { window.say('Напишите текст объявления.', true); return; } act(async () => { await save('note', { text: t }); J.act('note', t); }, 'Объявление показано всем.'); }
+    if (f.id === 'dvKey') { const old = api().shared.ai || {}, key = f.key.value.trim(), limit = Math.max(0, Math.round(Number(f.limit.value) || 0)); act(async () => { await save('ai', { key: key || old.key || '', limit }); J.act('key', (key ? 'задан новый общий ключ, ' : '') + 'лимит в день: ' + (limit || 'не указан')); }, 'Настройки ИИ сохранены для всех компьютеров.'); }
   }
   function open(t) {
     const m = M.modal('devPanel', 'Панель разработчика', true);
     if (!box) {
       box = $('.modal-body', m); box.addEventListener('click', click); box.addEventListener('submit', submit);
       box.addEventListener('input', (e) => { if (e.target.id === 'dvWord') { word = e.target.value; $('#dvEdits', box).innerHTML = editList(); } });
+      box.addEventListener('change', (e) => { const v = e.target.value, id = e.target.id; if (id === 'dvDay') { hday = v; hmany = v ? 1000 : 150; watch(); } else if (id === 'dvKind') hkind = v; else if (id === 'dvWho') hwho = v; else return; paintHist(); });
       const tip = document.createElement('div'); tip.className = 'dv-tip'; tip.hidden = true; m.append(tip);
       const on = (e) => { const c = e.target.closest && e.target.closest('.dv-col'); tip.hidden = !c; if (!c) return; tip.textContent = c.dataset.tip; const r = c.getBoundingClientRect(), w = tip.offsetWidth; tip.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px'; tip.style.top = r.top - tip.offsetHeight - 6 + 'px'; };
       box.addEventListener('mouseover', on); box.addEventListener('focusin', on); box.addEventListener('mouseleave', () => { tip.hidden = true; }); box.addEventListener('scroll', () => { tip.hidden = true; }, true);
@@ -222,7 +275,7 @@ if echo "$A" | grep -q totpProviderConfig && echo "$B" | grep -q '"localId"'; th
   /* кнопка в шапке сайта, видна только разработчику */
   const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn alt'; btn.id = 'devBtn'; btn.textContent = 'Разработчик'; btn.onclick = () => window.dictCloud.panel();
   document.getElementById('outBtn').before(btn);
-  const gate = () => { const ok = window.dictCloud.role() === 'dev'; btn.hidden = !ok; if (!ok) { data = pair = null; pmsg = ''; const m = document.getElementById('devPanel'); if (m) { M.shut(m); if (box) box.innerHTML = ''; } } };
+  const gate = () => { const ok = window.dictCloud.role() === 'dev'; btn.hidden = !ok; if (!ok) { unwatch(); hist = null; hday = hkind = hwho = ''; hmany = 150; data = pair = null; pmsg = ''; const m = document.getElementById('devPanel'); if (m) { M.shut(m); if (box) box.innerHTML = ''; } } };
   document.addEventListener('menu:role', gate); gate();
   return { open };
 })();
