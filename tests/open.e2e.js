@@ -56,6 +56,11 @@ const L = require('../../eldarbaltabaev-lab.github.io/tests/lib.js'),
       await p.mouse.move(1000, 200);
       await p.waitForFunction((v) => document.querySelector('suite-scene').shadowRoot.querySelector('.sail').getBoundingClientRect().x > v + 300, x, { timeout: 15000 });
       t('«Море»: парусник плывёт за мышкой, нарисованная лодка спрятана', await p.evaluate(() => getComputedStyle(document.querySelector('.waves'), '::before').backgroundImage.startsWith('none')));
+      const y = () => p.evaluate(() => document.querySelector('suite-scene').shadowRoot.querySelector('.sc').style.getPropertyValue('--y'));
+      const sea = await y();
+      await p.evaluate(() => SUITE.setStyle('strict'));
+      await p.waitForFunction(() => !document.querySelector('suite-scene').shadowRoot.querySelector('.sc').style.getPropertyValue('--y'));
+      t('после «Моря» картинка другого стиля стоит на своём месте', /px$/.test(sea) && !(await y()), [sea, await y()]);
       await p.waitForSelector('.day-card');
       t('после загрузки меню читается', (await p.locator('.day-card').count()) > 0);
       t('ошибок на странице нет', !c.er.length, c.er);
