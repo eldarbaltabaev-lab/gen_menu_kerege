@@ -6,14 +6,11 @@
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script src="/common/suite.js"></script>
-<script src="lib/html2canvas-1.4.1.min.js"></script>
 <title>Генерация Меню</title>
-<link rel="stylesheet" href="styles.css?v=7">
-<link rel="stylesheet" href="wide.css?v=7">
-<link rel="stylesheet" href="dict.css?v=7">
-<link rel="stylesheet" href="suite.css?v=7">
-<script src="lib/jszip-3.10.1.min.js"></script>
-<script src="lib/xlsx-0.20.3.full.min.js"></script>
+<link rel="stylesheet" href="styles.css?v=8">
+<link rel="stylesheet" href="wide.css?v=8">
+<link rel="stylesheet" href="dict.css?v=8">
+<link rel="stylesheet" href="suite.css?v=8">
 </head>
 <body>
 <!-- Окно входа (dict-cloud.js). Кто уже входил на этом компьютере, его не видит -->
@@ -170,12 +167,16 @@
       <span class="hanko" aria-hidden="true"></span>
       <div>
         <h2>Что нового?</h2>
-        <p class="nw-ver">Версия 5.7 · Всё нужное на самом сайте</p>
+        <p class="nw-ver">Версия 5.8 · Страница открывается быстрее</p>
       </div>
       <button class="modal-close" id="closeUpdate" aria-label="Закрыть">&times;</button>
     </div>
     <div class="modal-body">
-      <div class="nw-sec">Новое в версии 5.7</div>
+      <div class="nw-sec">Новое в версии 5.8</div>
+      <div class="nw-list">
+      <article class="nw-item is-new"><span class="nw-k" aria-hidden="true">→</span><div><h3>Переход без ожидания<span class="nw-tag">Лучше</span></h3><p>Страница появляется сразу, а программы для Excel, Word и картинок догружаются, пока вы её открываете.</p></div></article>
+      </div>
+      <div class="nw-sec">Версия 5.7</div>
       <div class="nw-list">
       <article class="nw-item is-new"><span class="nw-k" aria-hidden="true">⌂</span><div><h3>Чтение Excel и сборка файлов<span class="nw-tag">Лучше</span></h3><p>Программы, которые читают меню и собирают Word и картинки, теперь лежат на самом сайте. Раньше они грузились с чужих серверов, и при сбое там меню не открывалось.</p></div></article>
       <article class="nw-item is-new"><span class="nw-k" aria-hidden="true">✓</span><div><h3>Отметка на «Главной»<span class="nw-tag">Новое</span></h3><p>В карточке сайта видно, скачано ли меню на эту неделю. В субботу и воскресенье «Главная» напоминает о следующей.</p></div></article>
@@ -265,20 +266,24 @@
 </main>
 
 <!-- ВАЖНО: Сначала script.js, затем script-translate.js -->
-<script src="journal.js?v=7"></script>
-<script src="dict-core.js?v=7"></script>
-<script src="script.js?v=7"></script>
-<script src="translater.js?v=7"></script>
-<script src="dict.js?v=7"></script>
-<script src="dict-cloud.js?v=7"></script>
-<script src="tools.js?v=7"></script>
-<script src="ui.js?v=7"></script>
-<script src="daydl.js?v=7"></script>
-<script src="help.js?v=7"></script>
-<script src="newyear.js?v=7"></script>
-<script src="wide.js?v=7"></script>
-<script src="session.js?v=7"></script>
-<script src="gulls.js?v=7"></script>
+<!-- библиотеки стоят здесь, а не в начале страницы: пока они читаются, страница уже видна -->
+<script src="lib/html2canvas-1.4.1.min.js"></script>
+<script src="lib/jszip-3.10.1.min.js"></script>
+<script src="lib/xlsx-0.20.3.full.min.js"></script>
+<script src="journal.js?v=8"></script>
+<script src="dict-core.js?v=8"></script>
+<script src="script.js?v=8"></script>
+<script src="translater.js?v=8"></script>
+<script src="dict.js?v=8"></script>
+<script src="dict-cloud.js?v=8"></script>
+<script src="tools.js?v=8"></script>
+<script src="ui.js?v=8"></script>
+<script src="daydl.js?v=8"></script>
+<script src="help.js?v=8"></script>
+<script src="newyear.js?v=8"></script>
+<script src="wide.js?v=8"></script>
+<script src="session.js?v=8"></script>
+<script src="gulls.js?v=8"></script>
 
 </body>
 </html>
