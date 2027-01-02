@@ -14,7 +14,7 @@ html.suite:not([data-s=sea]) {
   --neon-glow: var(--s-ring); --ring: var(--s-ring);
   --line: var(--s-bd); --line-strong: var(--s-bd2); --line-hover: var(--s-acc);
   --warn: var(--s-err); --input-bg: var(--s-pp2); --input-bg-hover: var(--s-hv);
-  --grad: var(--s-solid); --wave: transparent; --sky-top: var(--s-bg); --sky-bot: var(--s-bg); --sea: none; --scene: none;
+  --grad: var(--s-solid); --wave: transparent; --sky-top: var(--s-bg); --sky-bot: var(--s-bg); --sea: none; --scene: none; --boat: none;
   --shadow-card: var(--s-sh); --mb: var(--s-mb); --ml: var(--s-ml); --md: var(--s-md);
   --r: var(--s-r); --serif: var(--s-fh); --sans: var(--s-f);
 }

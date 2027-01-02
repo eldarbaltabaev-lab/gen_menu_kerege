@@ -12,6 +12,15 @@
       tm = setTimeout(() => delete msg.dataset.show, 6000);
     }).observe(msg, { childList: true, characterData: true, subtree: true });
     msg.onclick = () => { delete msg.dataset.show; };
+    /* переносим в body, иначе стеклянная панель (backdrop-filter) «приклеивает» сообщения к себе, а не к экрану */
+    document.body.append(msg);
+    /* пока идёт работа («Собираю…», «ИИ: казахский…»), сообщение не пропадает и крутит индикатор */
+    const busy = /(…|\.\.\.)["»]?$/;
+    setInterval(() => {
+      const on = busy.test(msg.textContent.trim());
+      msg.classList.toggle('busy', on);
+      if (on && !msg.dataset.show) msg.dataset.show = 1;
+    }, 300);
   }
 
   /* ---- карточки дней: счётчик блюд и кнопка «все / снять» ---- */

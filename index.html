@@ -16,9 +16,11 @@
 <!-- Окно входа (dict-cloud.js). Кто уже входил на этом компьютере, его не видит -->
 <script>try{if(!localStorage.getItem('menu_dict_login'))document.documentElement.classList.add('gated')}catch(e){document.documentElement.classList.add('gated')}</script>
 <suite-bar></suite-bar>
-<div id="gate"><form class="gt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21v-8M17 13c-2 0-3-2-3-5s1-5 3-5z"/></svg><h2>Вход в систему</h2><p>Введите почту и пароль. Вход запомнится на этом компьютере.</p>
-<input name="email" type="email" placeholder="Почта" autocomplete="username" aria-label="Почта"><input name="pass" type="password" placeholder="Пароль" autocomplete="current-password" aria-label="Пароль"><input name="code" inputmode="numeric" maxlength="7" placeholder="6 цифр" autocomplete="one-time-code" aria-label="Код с телефона" hidden><button class="btn">Войти</button><p class="gt-err" role="alert"></p><button type="button" class="btn alt gt-skip" hidden>Продолжить без сервера</button><button type="button" class="tl-btn gt-back" hidden>Назад к почте и паролю</button></form></div>
-<main>
+<!-- Страница видна раньше, чем готовы её скрипты. Пока они грузятся, форма входа ничего не отправляет (иначе пароль попал бы в адрес страницы),
+     а главная часть не нажимается (inert). Кнопку включает dict-cloud.js, inert снимает строка в конце страницы -->
+<div id="gate"><form class="gt" onsubmit="return false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21v-8M17 13c-2 0-3-2-3-5s1-5 3-5z"/></svg><h2>Вход в систему</h2><p>Введите почту и пароль. Вход запомнится на этом компьютере.</p>
+<input name="email" type="email" placeholder="Почта" autocomplete="username" aria-label="Почта"><input name="pass" type="password" placeholder="Пароль" autocomplete="current-password" aria-label="Пароль"><input name="code" inputmode="numeric" maxlength="7" placeholder="6 цифр" autocomplete="one-time-code" aria-label="Код с телефона" hidden><button class="btn" disabled>Загружаю…</button><p class="gt-err" role="alert"></p><button type="button" class="btn alt gt-skip" hidden>Продолжить без сервера</button><button type="button" class="tl-btn gt-back" hidden>Назад к почте и паролю</button></form></div>
+<main inert>
   <header class="top">
     <div class="brand">
       <span class="hanko" aria-hidden="true"></span>
@@ -175,6 +177,7 @@
       <div class="nw-sec">Новое в версии 5.8</div>
       <div class="nw-list">
       <article class="nw-item is-new"><span class="nw-k" aria-hidden="true">→</span><div><h3>Переход без ожидания<span class="nw-tag">Лучше</span></h3><p>Страница появляется сразу, а программы для Excel, Word и картинок догружаются, пока вы её открываете.</p></div></article>
+      <article class="nw-item is-new"><span class="nw-k" aria-hidden="true">≈</span><div><h3>Парусник плывёт за мышкой<span class="nw-tag">Исправлено</span></h3><p>В стиле «Море» лодка теперь движется, как на остальных сайтах. Счётчик до Нового года убран.</p></div></article>
       </div>
       <div class="nw-sec">Версия 5.7</div>
       <div class="nw-list">
@@ -259,7 +262,7 @@
         <div><h3>Экспорт JPEG по бланку</h3><p>Логотипы по краям, синие рамки и группировка по категориям (Суп, Салат, Блюда и т.д.). Размер шрифтов настраивается в «Вид JPEG».</p></div>
       </article>
       </div>
-      <div class="nw-foot">С наступающим Новым годом! Попутного ветра и спокойного моря</div>
+      <div class="nw-foot">Попутного ветра и спокойного моря</div>
     </div>
   </div>
 </div>
@@ -275,15 +278,15 @@
 <script src="script.js?v=8"></script>
 <script src="translater.js?v=8"></script>
 <script src="dict.js?v=8"></script>
-<script src="dict-cloud.js?v=8"></script>
+<script src="dict-cloud.js?v=8" onerror="document.querySelector('.gt-err').textContent='Сайт загрузился не полностью. Обновите страницу.'"></script>
 <script src="tools.js?v=8"></script>
 <script src="ui.js?v=8"></script>
 <script src="daydl.js?v=8"></script>
 <script src="help.js?v=8"></script>
-<script src="newyear.js?v=8"></script>
 <script src="wide.js?v=8"></script>
 <script src="session.js?v=8"></script>
 <script src="gulls.js?v=8"></script>
+<script>document.querySelector('main').inert = false;</script>
 
 </body>
 </html>

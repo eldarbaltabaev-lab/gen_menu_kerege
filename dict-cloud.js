@@ -372,6 +372,7 @@ window.dictCloud = (() => {
   setInterval(() => { if (!auth && !loading && !gated()) load().catch(() => {}); }, 60000);      // файлы Firebase не загрузились: пробуем сами раз в минуту
 
   show();
+  rest();                                                                          // форма готова: включаем кнопку «Войти» (см. index.html)
   if (gated()) toForm(); start();
   if (get(AIK)) setTimeout(() => document.dispatchEvent(new CustomEvent('menu:key')), 0);      // ключ с прошлого раза: кнопка ключа узнаёт о нём сразу
 
